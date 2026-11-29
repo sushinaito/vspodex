@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { translate } from '@/lib/i18n';
 import { localeFromParams } from '@/lib/i18n-route';
 import { tFor } from '@/lib/i18n-server';
-import { formatLegalDate, legalGap, legalStop } from '@/lib/legal-text';
+import { LegalContactForm, LegalContactLink } from '@/components/legal-contact';
+import { formatLegalDate, getLegalContactEmail, legalGap, legalStop } from '@/lib/legal-text';
 
 /**
  * Prerendered per locale and served from the CDN.
@@ -29,8 +30,7 @@ export async function generateMetadata(
   };
 }
 
-const CONTACT_EMAIL = 'contact@example.com';
-const LAST_UPDATED = '2026-09-07';
+const LAST_UPDATED = '2026-11-29';
 const YOUTUBE_TERMS_URL = 'https://www.youtube.com/t/terms';
 
 export default async function TermsPage(
@@ -41,11 +41,8 @@ export default async function TermsPage(
   const gap = legalGap(locale);
   const stop = legalStop(locale);
 
-  const mail = (
-    <a href={`mailto:${CONTACT_EMAIL}`} className="ts-link">
-      {CONTACT_EMAIL}
-    </a>
-  );
+  const email = getLegalContactEmail();
+  const contact = <LegalContactLink locale={locale} email={email} />;
 
   return (
     <div className="ts-page">
@@ -100,7 +97,7 @@ export default async function TermsPage(
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-[var(--ts-accent-text)]">{t('terms.dmcaTitle')}</h2>
           <p>
-            {t('terms.dmcaBody')}{gap}{mail}{stop}
+            {t('terms.dmcaBody')}{gap}{contact}{stop}
           </p>
         </section>
 
@@ -137,9 +134,10 @@ export default async function TermsPage(
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-[var(--ts-accent-text)]">{t('terms.contactTitle')}</h2>
           <p>
-            {t('terms.contactBody')}{gap}{mail}{stop}
+            {t('terms.contactBody')}{gap}{contact}{stop}
           </p>
         </section>
+        <LegalContactForm locale={locale} email={email} pagePath="/terms" />
       </article>
     </div>
   );

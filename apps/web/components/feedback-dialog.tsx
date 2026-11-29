@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { useViewer } from '@/components/auth/viewer-provider';
@@ -26,15 +26,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
   const { ready, supabaseUserId } = useViewer();
   const anonymous = ready && supabaseUserId === null;
   const [submitted, setSubmitted] = useState(false);
-  const dialogRef = useFocusTrap<HTMLDivElement>(mounted);
-
-  useEffect(() => {
-    function handleKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose();
-    }
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose]);
+  const dialogRef = useFocusTrap<HTMLDivElement>(mounted, { onEscape: onClose });
 
   const onSuccess = useCallback(() => setSubmitted(true), []);
 

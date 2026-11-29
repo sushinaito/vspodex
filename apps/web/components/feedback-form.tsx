@@ -21,6 +21,7 @@ const CATEGORY_LABEL: Record<FeedbackCategory, TranslationKey> = {
 };
 
 export interface FeedbackFormProps {
+  initialCategory?: FeedbackCategory;
   /** Path the form was opened from; stored as bug-report context. */
   pagePath?: string | null;
   /** Fires once per successful submission (the dialog swaps to its done view). */
@@ -33,11 +34,11 @@ export interface FeedbackFormProps {
  * honeypot: hidden from people and screen readers, left empty by every real
  * submission.
  */
-export function FeedbackForm({ pagePath = null, onSuccess }: FeedbackFormProps) {
+export function FeedbackForm({ pagePath = null, onSuccess, initialCategory = 'bug' }: FeedbackFormProps) {
   const { t } = useI18n();
   const legendId = useId();
   const bodyId = useId();
-  const [category, setCategory] = useState<FeedbackCategory>('bug');
+  const [category, setCategory] = useState<FeedbackCategory>(initialCategory);
   const [body, setBody] = useState('');
   // Reset inside the action itself (it already runs in a transition) rather
   // than in an effect keyed on `state`, so a success never needs a second
