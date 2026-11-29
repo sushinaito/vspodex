@@ -70,14 +70,24 @@ function observed(db) {
   const inner = new WeakMap(), state = {attempt: 0, failBefore: null, loseAfter: null, loseOnce: null, failReads: 0, failedReads: 0, forwarded: [], rowsWritten: 0, batches: 0,
     beforeChunk: null, beforeSql: null, afterLoss: null, onLoseOnce: null, legacyReceipt: false};
   const note = result => { for (const item of Array.isArray(result) ? result : [result]) state.rowsWritten += item?.meta?.rows_written ?? 0; return result; };
+  // Schema hashing and preparation of hundreds of freeze triggers can outlast the
+  // local Miniflare client's idle socket. Process pending close events before each
+  // proxy call. Forward every request once so the injected faults keep their meaning.
   const wrap = (statement, sql, values = []) => {
-    const wrapped = {bind: (...v) => wrap(statement.bind(...v), sql, v), all: async () => note(await statement.all()), run: async () => note(await statement.run()), first: (...a) => statement.first(...a), raw: (...a) => statement.raw(...a)};
+    const wrapped = {
+      bind: (...v) => wrap(statement.bind(...v), sql, v),
+      all: async () => { await new Promise(setImmediate); return note(await statement.all()); },
+      run: async () => { await new Promise(setImmediate); return note(await statement.run()); },
+      first: async (...args) => { await new Promise(setImmediate); return statement.first(...args); },
+      raw: async (...args) => { await new Promise(setImmediate); return statement.raw(...args); },
+    };
     inner.set(wrapped, {statement, sql, values});
     return wrapped;
   };
   return {state, db: {
     prepare: sql => { state.prepared = (state.prepared ?? 0) + 1; return wrap(db.prepare(sql), sql); },
     batch: async list => {
+      await new Promise(setImmediate);
       const items = list.map(statement => inner.get(statement));
       state.batches++;
       if (!items[0].sql.startsWith('INSERT INTO _d1_import_chunk')) {
@@ -85,11 +95,6 @@ function observed(db) {
         if (state.beforeSql && items.some(item => item.sql.startsWith(state.beforeSql.prefix))) { const hook = state.beforeSql; state.beforeSql = null; await hook.run(); }
         // A read-only batch (the proof) whose request never gets a reply: nothing was written, there is nothing to reconcile.
         if (state.failReads > 0 && items.every(item => /^\s*(?:SELECT|WITH)\b/i.test(item.sql))) { state.failReads--; state.failedReads++; throw new Error('injected: no reply to a read-only batch ' + ROW); }
-        if (items[0].sql.startsWith('INSERT INTO _d1_copy_freeze_history')) {
-          // Preparing all freeze triggers is synchronous. Let the local Miniflare client
-          // process any idle-socket close before forwarding this single write batch.
-          await new Promise(setImmediate);
-        }
         const result = note(await db.batch(items.map(item => item.statement)));
         // The batch committed; only its acknowledgement is lost.
         if (state.loseOnce && items[0].sql.startsWith(state.loseOnce)) { state.loseOnce = null; await state.onLoseOnce?.(); state.onLoseOnce = null; throw new Error('injected: acknowledgement lost ' + ROW); }
