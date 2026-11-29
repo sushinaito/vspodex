@@ -17,7 +17,9 @@ const quote=s=>'"'+s.replaceAll('"','""')+'"';
 const MS="CAST(unixepoch('subsec') * 1000 AS INTEGER)",CLOCK="(strftime('%Y-%m-%dT%H:%M:%f',(SELECT ms FROM fixture_clock)/1000.0,'unixepoch') || '000Z')";
 const names=['channel','stream','external_streamer','stream_event','stream_event_stream','stream_collaborator','external_stream','youtube_status_control','youtube_admission_day','youtube_quota_usage','reverse_collaborator_budget','grok_correction_budget'];
 const source=readFileSync(root+'apps/worker/src/review/discovery-store.ts','utf8');
-assert.equal(createHash('sha256').update(source).digest('hex'),'8037fe412038fbf14c394e4891bb012f8f5a300aedf23cd7a1cd421fc7cac6d7');
+// The SQL readers match the migration baseline. This revision also carries
+// the shared project quota resolver in the PostgreSQL discovery factory.
+assert.equal(createHash('sha256').update(source).digest('hex'),'50f514cdac9ef0b982c7a82205c4166be5b8410ed4de13b65084ea125c1a02b5');
 
 // Expected failures and finite usage are recorded before implementation in discovery-reader-plan.md.
 test('actual native discovery readers and service preserve original PostgreSQL evidence and budgets',async t=>{

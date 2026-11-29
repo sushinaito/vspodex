@@ -85,6 +85,11 @@ function observed(db) {
         if (state.beforeSql && items.some(item => item.sql.startsWith(state.beforeSql.prefix))) { const hook = state.beforeSql; state.beforeSql = null; await hook.run(); }
         // A read-only batch (the proof) whose request never gets a reply: nothing was written, there is nothing to reconcile.
         if (state.failReads > 0 && items.every(item => /^\s*(?:SELECT|WITH)\b/i.test(item.sql))) { state.failReads--; state.failedReads++; throw new Error('injected: no reply to a read-only batch ' + ROW); }
+        if (items[0].sql.startsWith('INSERT INTO _d1_copy_freeze_history')) {
+          // Preparing all freeze triggers is synchronous. Let the local Miniflare client
+          // process any idle-socket close before forwarding this single write batch.
+          await new Promise(setImmediate);
+        }
         const result = note(await db.batch(items.map(item => item.statement)));
         // The batch committed; only its acknowledgement is lost.
         if (state.loseOnce && items[0].sql.startsWith(state.loseOnce)) { state.loseOnce = null; await state.onLoseOnce?.(); state.onLoseOnce = null; throw new Error('injected: acknowledgement lost ' + ROW); }

@@ -37,7 +37,14 @@ test('detect-events native command matches the frozen PostgreSQL command',async 
  const signal=()=>new AbortController().signal;
  let limits;
  const store=()=>r.createD1EventBackfillStore(h.binding,{textProfile:r.POSTGRES_TEXT_PROFILE.id,limits});
- const original=async(...flags)=>{process.argv=[...ARGV,...flags];await source(()=>r.original({signal:signal()}));return drain();};
+ const original=async(...flags)=>{
+  process.argv=[...ARGV,...flags];
+  await source(()=>r.original({signal:signal()}));
+  // The synchronous PGlite scan can outlast workerd's idle connection.
+  // Let Node process its close event before the next Miniflare request.
+  await new Promise(setImmediate);
+  return drain();
+ };
  const native=async(...flags)=>{process.argv=[...ARGV,...flags];f.pgCalls=0;await r.run({signal:signal(),store:store()});assert.equal(f.pgCalls,0,'native path must not reach PostgreSQL');return drain();};
  /** Events by slug and memberships by (slug, stream): ids are generated per store. */
  const state=async()=>{
