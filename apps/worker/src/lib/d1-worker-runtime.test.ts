@@ -14,7 +14,9 @@ const correction={stream_id:id(1),host_revision:'a'.repeat(32),raw_name:'Guest',
 const deferred=()=>{let resolve!:(v:any)=>void;const promise=new Promise<any>(r=>resolve=r);return{promise,resolve};};
 function fake() {
  const prepared:unknown[]=[],batches:any[]=[],held=deferred();
- const statement=(sql:string):any=>({sql,bind(){return statement(sql);},all:async()=>ok([]),run:async()=>ok([]),first:async()=>null,raw:async()=>[]});
+ // An aggregate without GROUP BY returns one row even when the ledger is empty.
+ const readRows=(sql:string)=>sql.includes('SUM(micros)') && sql.startsWith('SELECT') ? [{used:0}] : [];
+ const statement=(sql:string):any=>({sql,bind(){return statement(sql);},all:async()=>ok(readRows(sql)),run:async()=>ok([]),first:async()=>null,raw:async()=>[]});
  const binding={prepare:(sql:string)=>{prepared.push(sql);return statement(sql);},batch:vi.fn((list:any[])=>{batches.push(list);const at=list[0]?.sql.includes('app_correction_begin')?1:0;if(list[at]?.sql.includes('app_correction_admission'))return Promise.resolve(list.map((_:unknown,i:number)=>i===at+1?ok([{admission:JSON.stringify({admitted:true,policy:'durable-separate-v1'})}]):ok([])));return held.promise;})};
  return{binding:binding as never,prepared,batches,held};
 }
@@ -63,6 +65,7 @@ it('builds the instant reviewer on the shared corrections lane and the bounded D
  expect(reviewer.status()).toMatchObject({enabled:true,closed:false,spentUsdToday:0});
  // An empty candidate list makes no Claude call and reads D1 through the runtime binding.
  expect(await reviewer.runNow()).toMatchObject({reviewed:0,skipped:0,failed:0});
+ expect(reviewer.status()).toMatchObject({spendLoaded:true,spentUsdToday:0});
  expect(f.prepared.some(sql=>String(sql).includes('/* candidates */'))).toBe(true);
  expect(claude).not.toHaveBeenCalled();
  await reviewer.close();

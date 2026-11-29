@@ -1,3 +1,4 @@
+import { createInstantReviewSpendLedger } from '../review/instant-review-budget';
 import {createAuthIdentitySync,createD1AuthIdentityStore,type AuthSyncOptions} from '@tsukimi/db/d1';
 import {randomUUID} from 'node:crypto';
 import {createAuthIdentityDelivery,type AuthDeletionSource} from './auth-identity/delivery';
@@ -265,7 +266,7 @@ export function createD1WorkerRuntime(binding: Binding, options: NativeWorkerOpt
     instantReviewer(deps:Pick<InstantReviewerDeps,'claude'|'startedAtMs'|'log'|'limits'|'now'>){
       if(reviewerStartup||replayStartup||currentStartup)throw Error('Another Claude reviewer owns this process');
       const query=async(sql:string,params:unknown[])=>{const r=await binding.prepare(sql).bind(...params).all<Record<string,unknown>>();return (r.results??[]) as Array<Record<string,any>>;};
-      return createInstantReviewer({...deps,corrections,
+      return createInstantReviewer({...deps,corrections,spendLedger:createInstantReviewSpendLedger(query),
         // Latched (inhibited): every write would be refused, so the reviewer holds its streams until it recovers.
         writerReady:()=>!corrections.status().inhibited,
         query,

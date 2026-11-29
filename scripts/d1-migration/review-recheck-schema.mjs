@@ -16,6 +16,11 @@ import {writeFileSync} from 'node:fs';
  * thumbnail_check (image checks, 60 a day) and avatar_units (the roster avatar refresh's YouTube channels.list units,
  * 20 a day).
  *
+ * app_review_spend: one USD-micro reservation per dispatched instant review request, keyed
+ * by UTC day and request id. Unsettled reservations continue to count after a restart.
+ * Apply this additive schema before deploying the updated reviewer. For the first
+ * activation, use a new UTC day so spend from the older in-memory tracker is not lost.
+ *
  * D1 only and additive (no PostgreSQL mirror, no copy-plan table): applied by hand with
  * `wrangler d1 execute --remote --file` before the worker release that reads them (no migrator; see
  * docs/runbook-migrations.md). The reviewer's candidates query fails without the first, and the thumbnail check reports
@@ -25,8 +30,14 @@ export const reviewRecheckSchemaStatements=Object.freeze([
  {id:'review-recheck',sql:"CREATE TABLE IF NOT EXISTS app_review_recheck(stream_id TEXT NOT NULL PRIMARY KEY,requested_at TEXT NOT NULL CHECK(length(requested_at)=23 AND strftime('%Y-%m-%dT%H:%M:%f',requested_at) IS requested_at),reason TEXT NOT NULL CHECK(length(trim(reason)) BETWEEN 1 AND 400)) WITHOUT ROWID"},
  {id:'review-recheck-requested-at',sql:"CREATE INDEX IF NOT EXISTS app_review_recheck_requested_at ON app_review_recheck(requested_at)"},
  {id:'review-day-count',sql:"CREATE TABLE IF NOT EXISTS app_review_day_count(kind TEXT NOT NULL CHECK(kind IN ('thumbnail_check','avatar_units')),day TEXT NOT NULL CHECK(date(day) IS day),used INTEGER NOT NULL CHECK(used BETWEEN 1 AND 1000),PRIMARY KEY(kind,day)) WITHOUT ROWID"},
+ {id:'review-spend',sql:`CREATE TABLE IF NOT EXISTS app_review_spend(
+   day TEXT NOT NULL CHECK(date(day) IS day),
+   request_id TEXT NOT NULL,
+   micros INTEGER NOT NULL CHECK(typeof(micros)='integer' AND micros >= 0),
+   PRIMARY KEY(day,request_id)
+ ) WITHOUT ROWID`},
 ].map(Object.freeze));
-export const reviewRecheckReadback="SELECT json_object('app_review_recheck',(SELECT count(*) FROM sqlite_master WHERE type='table' AND name='app_review_recheck'),'app_review_recheck_requested_at',(SELECT count(*) FROM sqlite_master WHERE type='index' AND name='app_review_recheck_requested_at'),'app_review_day_count',(SELECT count(*) FROM sqlite_master WHERE type='table' AND name='app_review_day_count')) installed";
+export const reviewRecheckReadback="SELECT json_object('app_review_recheck',(SELECT count(*) FROM sqlite_master WHERE type='table' AND name='app_review_recheck'),'app_review_recheck_requested_at',(SELECT count(*) FROM sqlite_master WHERE type='index' AND name='app_review_recheck_requested_at'),'app_review_day_count',(SELECT count(*) FROM sqlite_master WHERE type='table' AND name='app_review_day_count'),'app_review_spend',(SELECT count(*) FROM sqlite_master WHERE type='table' AND name='app_review_spend')) installed";
 
 if(import.meta.url===`file://${process.argv[1]}`){
  const [,,command,out]=process.argv;

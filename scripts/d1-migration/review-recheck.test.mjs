@@ -14,7 +14,7 @@ import {pathToFileURL} from 'node:url';
 const root=new URL('../../',import.meta.url).pathname;
 const web=createRequire(new URL('../../apps/web/package.json',import.meta.url)),tools=createRequire(web.resolve('wrangler/package.json'));
 async function load(){
- const code=await tools('esbuild').build({stdin:{resolveDir:root,contents:"export { SQL } from './apps/worker/src/review/instant-reviewer.ts';",loader:'ts'},bundle:true,format:'esm',platform:'node',write:false,logLevel:'silent'});
+ const code=await tools('esbuild').build({stdin:{resolveDir:root,contents:"export { SQL } from './apps/worker/src/review/instant-reviewer.ts'; export { createInstantReviewSpendLedger } from './apps/worker/src/review/instant-review-budget.ts';",loader:'ts'},bundle:true,format:'esm',platform:'node',write:false,logLevel:'silent'});
  const dir=mkdtempSync(tmpdir()+'/d1-recheck-');writeFileSync(dir+'/review.mjs',code.outputFiles[0].text);
  return {dir,module:await import(pathToFileURL(dir+'/review.mjs'))};
 }
@@ -44,7 +44,7 @@ test('the recheck table is additive and idempotent, and the candidates query ret
   const {reviewRecheckSchemaStatements,reviewRecheckReadback}=await import('./review-recheck-schema.mjs');
   for(const sql of fixture)await d1.prepare(sql).run();
   for(let i=0;i<2;i++)for(const s of reviewRecheckSchemaStatements)await d1.prepare(s.sql).run();
-  assert.deepEqual(JSON.parse((await d1.prepare(reviewRecheckReadback).first()).installed),{app_review_recheck:1,app_review_recheck_requested_at:1,app_review_day_count:1});
+  assert.deepEqual(JSON.parse((await d1.prepare(reviewRecheckReadback).first()).installed),{app_review_recheck:1,app_review_recheck_requested_at:1,app_review_day_count:1,app_review_spend:1});
   await d1.prepare("INSERT INTO public__channel VALUES('c1','Host','[]','JP',1,'approved')").run();
   const rows=[stream('new','live','2026-10-14 12:30:00+00'),stream('old','live','2026-10-14 12:04:55+00'),stream('ended','ended','2026-10-14 12:04:55+00'),
    stream('stale','ended','2026-10-14 08:00:00+00'),stream('hidden','ended','2026-10-14 12:00:00+00',{is_hidden:1}),stream('margin','ended','2026-10-14 11:00:00+00'),stream('same','ended','2026-10-14 11:00:00+00')];
@@ -130,4 +130,33 @@ test('the candidates query and the recheck poll read a few rows, not the stream 
   assert.deepEqual(idle.results,[]);
   assert.ok(idle.meta.rows_read<=20,`idle pendingRechecks read ${idle.meta.rows_read} rows`);
  }finally{await mf.dispose();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('instant reviewer reservations survive restart and serialize competing workers', async () => {
+  const { dir, module: { createInstantReviewSpendLedger } } = await load();
+  const mf = local('instant-review-budget');
+  try {
+    const db = await mf.getD1Database('DB');
+    const { reviewRecheckSchemaStatements } = await import('./review-recheck-schema.mjs');
+    for (const statement of reviewRecheckSchemaStatements) await db.prepare(statement.sql).run();
+    const connect = () => createInstantReviewSpendLedger(async (sql, params) =>
+      (await db.prepare(sql).bind(...params).all()).results);
+    const day = '2026-11-28';
+    const first = connect();
+    const restarted = connect();
+    const claims = await Promise.all([first.reserve(day, 0.6, 1), restarted.reserve(day, 0.6, 1)]);
+    assert.equal(claims.filter(Boolean).length, 1);
+    assert.equal(await restarted.spent(day), 0.6);
+    assert.equal(await restarted.reserve(day, 0.400001, 1), null);
+    const claim = claims.find(Boolean);
+    await first.settle(claim, 0.1);
+    await restarted.settle(claim, 0.1);
+    assert.equal(await restarted.spent(day), 0.1);
+    assert.ok(await restarted.reserve(day, 0.9, 1));
+    assert.equal(await connect().reserve(day, 0.000001, 1), null);
+    assert.ok(await restarted.reserve('2026-11-29', 1, 1));
+  } finally {
+    await mf.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

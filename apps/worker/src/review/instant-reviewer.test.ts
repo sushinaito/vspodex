@@ -43,7 +43,23 @@ function deps(f: Fixture, claudeReplies: any[], over: Partial<InstantReviewerDep
     if (!next) throw new Error('no scripted reply');
     return { usage: { input_tokens: 1000, output_tokens: 100 }, ...next };
   });
-  const d: InstantReviewerDeps = { query, corrections, claude, startedAtMs: T0 - 60_000, now: () => T0, ...over };
+  // One fixture represents the durable database shared by any reviewer created from its dependencies.
+  const reserved = new Map<string, Map<string, number>>();
+  const total = (day: string) => Array.from(reserved.get(day)?.values() ?? []).reduce((sum, cost) => sum + cost, 0);
+  let requestCount = 0;
+  const spendLedger: InstantReviewerDeps['spendLedger'] = {
+    spent: async day => total(day),
+    async reserve(day, usd, cap) {
+      if (total(day) + usd > cap) return null;
+      const rows = reserved.get(day) ?? new Map<string, number>();
+      reserved.set(day, rows);
+      const requestId = String(++requestCount);
+      rows.set(requestId, usd);
+      return { day, requestId };
+    },
+    async settle({ day, requestId }, usd) { reserved.get(day)!.set(requestId, usd); },
+  };
+  const d: InstantReviewerDeps = { query, corrections, claude, spendLedger, startedAtMs: T0 - 60_000, now: () => T0, ...over };
   return { d, query, corrections, claude, rows, queries };
 }
 const live = (id: string, title: string, start = '2026-10-10T02:59:00.000000Z') =>
@@ -665,6 +681,74 @@ describe('instant collaborator reviewer', () => {
     const r = createInstantReviewer(t.d);
     await r.runNow();
     expect(r.status().spentUsdToday).toBeGreaterThan(0.003);
+  });
+
+  it('a restarted reviewer honors a charge from an earlier worker on the same UTC day', async () => {
+    const t = deps({ candidates: [live(S1, 'w/ a')], chips: {} }, [
+      { ...finish, usage: { input_tokens: 2_500_000, output_tokens: 0 } },
+    ]);
+    const first = createInstantReviewer(t.d);
+    await first.runNow();
+    await first.close();
+    const second = createInstantReviewer(t.d);
+    expect(second.status().spendLoaded).toBe(false);
+    expect((await second.runNow()).capped).toBe(true);
+    expect(second.status()).toMatchObject({ spendLoaded: true, spentUsdToday: 5 });
+    expect(t.claude).toHaveBeenCalledTimes(1);
+    await second.close();
+  });
+
+  it.each(['spent', 'reserve'] as const)('holds an unstarted batch when %s is unavailable, then recovers', async operation => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(T0);
+      const t = deps({ candidates: [live(S1, 'w/ a')], chips: {} }, [finish], { now: Date.now });
+      const failing = vi.spyOn(t.d.spendLedger, operation).mockRejectedValueOnce(Error('storage unavailable'));
+      const reviewer = createInstantReviewer(t.d);
+      await reviewer.runNow();
+      await vi.advanceTimersByTimeAsync(60_000);
+      await reviewer.runNow();
+      expect(failing).toHaveBeenCalledTimes(1);
+      expect(t.claude).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(4 * 60_000);
+      expect(t.claude).toHaveBeenCalledTimes(1);
+      await reviewer.close();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('settles a known charge after storage recovery before allowing another paid request', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(T0);
+      const fixture = { candidates: [live(S1, 'w/ a')], chips: {} };
+      const t = deps(fixture, [{ ...finish, usage: { input_tokens: 2_500_000, output_tokens: 0 } }], { now: Date.now });
+      const settle = vi.spyOn(t.d.spendLedger, 'settle').mockRejectedValueOnce(Error('lost acknowledgement'));
+      const reviewer = createInstantReviewer(t.d);
+      await reviewer.runNow();
+      fixture.candidates.push(live(S2, 'w/ b'));
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(settle).toHaveBeenCalledTimes(2);
+      expect(settle.mock.calls[0]).toEqual(settle.mock.calls[1]);
+      expect(reviewer.status()).toMatchObject({ spendLoaded: true, spentUsdToday: 5, capped: true });
+      expect(t.claude).toHaveBeenCalledTimes(1);
+      await reviewer.close();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('reopens admission after a competing worker settles its reserved funds', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(T0);
+      const t = deps({ candidates: [live(S1, 'w/ a')], chips: {} }, [finish], { now: Date.now });
+      const other = await t.d.spendLedger.reserve('2026-10-10', 5, 5);
+      const reviewer = createInstantReviewer(t.d);
+      expect((await reviewer.runNow()).capped).toBe(true);
+      expect(t.claude).not.toHaveBeenCalled();
+      await t.d.spendLedger.settle(other!, 0.01);
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(t.claude).toHaveBeenCalledTimes(1);
+      await reviewer.close();
+    } finally { vi.useRealTimers(); }
   });
 
   it('a capped reviewer does no D1 reads until the next day', async () => {
