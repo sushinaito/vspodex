@@ -1,7 +1,6 @@
 # Cursor go-live second-pass prompt
 
-Paste everything below the line into `grok-second-pass-hook`
-(`f1942502-a45c-11f1-a7d1-d6b4613131ce`). Keep its existing webhook URL and
+Paste everything below the line into the existing go-live webhook reviewer. Keep its existing webhook URL and
 model; do not add a schedule or regenerate its auth header. Attach the existing
 GitHub MCP connection. Installed and read back on 2026-09-11 JST.
 

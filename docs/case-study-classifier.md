@@ -22,7 +22,15 @@ Gemini as the fallback.
 - **What I compared:** the stream type each model picked, how many reviewed
   collaborators it found, tokens, latency and cost per call.
 
-The evaluation set came from production data and isn't included here.
+The evaluation set came from production data and isn't included here. The 42/52 figure measures agreement between models. Independent human labels would be needed to estimate classification accuracy.
+
+These invented titles illustrate the intended stream-type labels. They did not contribute to the reported results.
+
+| Example title | Expected type | Reason |
+| --- | --- | --- |
+| “Watching the tournament final together” | `watchalong` | The host is watching someone else play. |
+| “Playing ranked VALORANT solo” | `gameplay` | The host is playing the named game. |
+| “Late-night chat and questions” | `chat` | The title describes a conversation. |
 
 ## Results
 

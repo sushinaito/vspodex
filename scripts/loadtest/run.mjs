@@ -1,26 +1,7 @@
 #!/usr/bin/env node
-/**
- * Closed-model load generator for the tsubaki web app. Zero dependencies —
- * Node 20's global fetch is the whole client.
- *
- * WHY CLOSED-MODEL (fixed virtual users, not fixed RPS): this app's bottleneck
- * is a shared Supabase instance with `max_connections = 60`, ~23 of which are
- * already held by the worker at idle. An open-model generator that insists on
- * N requests/sec keeps piling on load after the database starts queueing, which
- * turns a measurement into an outage. With N virtual users each waiting for its
- * own response, offered load self-throttles the moment the server slows down —
- * you find the knee instead of driving past it.
- *
- * Two hard budgets abort the run regardless of the stage plan:
- *   --max-requests  total requests (default 5000)
- *   --max-mb        total response bytes (default 200 MB)
- * The byte budget exists because Supabase egress on this project has no grace
- * left; a runaway test is a billing event, not just a slow afternoon.
- *
- * Usage:
- *   node scripts/loadtest/run.mjs --target https://... --profile ramp
- *   node scripts/loadtest/run.mjs --target http://localhost:3000 --profile spike --max-mb 50
- */
+// Run a fixed number of virtual users against the target chosen by the operator.
+import { setTimeout as wait } from 'node:timers/promises';
+import { LoadBudget } from './budget.mjs';
 import { writeFileSync } from 'node:fs';
 import { ROUTES, buildPicker } from './routes.mjs';
 
@@ -43,7 +24,8 @@ const args = parseArgs(process.argv.slice(2));
 
 const TARGET = String(args.target ?? 'http://localhost:3000').replace(/\/+$/, '');
 const MAX_REQUESTS = Number(args['max-requests'] ?? 5000);
-const MAX_BYTES = Number(args['max-mb'] ?? 200) * 1024 * 1024;
+const MAX_BYTES = Math.floor(Number(args['max-mb'] ?? 200) * 1024 * 1024);
+const budget = new LoadBudget(MAX_REQUESTS, MAX_BYTES);
 const TIMEOUT_MS = Number(args.timeout ?? 45_000);
 const OUT = args.out ? String(args.out) : null;
 const ONLY = args.only ? String(args.only).split(',') : null;
@@ -85,6 +67,11 @@ if (!STAGES) {
   process.exit(1);
 }
 
+if (!STAGES.every(({ vus, sec }) => Number.isSafeInteger(vus) && vus > 0 && Number.isFinite(sec) && sec > 0 && sec * 1000 <= 2147483647)
+    || !Number.isSafeInteger(TIMEOUT_MS) || TIMEOUT_MS <= 0 || TIMEOUT_MS > 2147483647) {
+  throw new Error('Use positive, finite stage sizes, durations and request timeouts.');
+}
+
 const routes = ONLY ? ROUTES.filter((r) => ONLY.includes(r.name)) : ROUTES;
 if (routes.length === 0) {
   console.error(`No routes matched --only ${args.only}`);
@@ -123,6 +110,7 @@ async function hit(route) {
   const b = bucket(route.name);
   const t0 = performance.now();
   const ac = new AbortController();
+  active.add(ac);
   const timer = setTimeout(() => ac.abort(), TIMEOUT_MS);
 
   try {
@@ -133,7 +121,7 @@ async function hit(route) {
         // A realistic visitor already has a locale cookie, so the middleware's
         // Accept-Language negotiation doesn't run on most real requests.
         cookie: 'ts-locale=en',
-        'user-agent': 'tsubaki-loadtest/1.0 (+internal capacity test)',
+        'user-agent': 'vspodex-loadtest/1.0',
         'accept-language': 'en-US,en;q=0.9',
         accept: route.path.startsWith('/api/')
           ? 'application/json'
@@ -144,24 +132,30 @@ async function hit(route) {
 
     // Read the body to completion — for a streamed RSC response, TTFB alone
     // hides the part where the page actually waits on the database.
-    let bytes = 0;
-    for await (const chunk of res.body ?? []) bytes += chunk.length;
+    await budget.readBody(res.body, bytes => {
+      b.bytes += bytes;
+      totals.bytes += bytes;
+    }, () => abort('response-body byte budget reached', true));
 
     const total = performance.now() - t0;
     b.latencies.push(total);
     b.ttfb.push(ttfb);
-    b.bytes += bytes;
+    if (ac.signal.aborted && ac.signal.reason === 'run stopped') {
+      tally(b.errors, 'run stopped');
+      totals.errors++;
+      return;
+    }
     tally(b.status, res.status);
-    tally(b.cache, res.headers.get('x-vercel-cache') ?? 'none');
-    totals.bytes += bytes;
+    tally(b.cache, res.headers.get('x-vspodex-response-cache') ?? res.headers.get('cf-cache-status') ?? 'none');
     if (res.status >= 400) totals.errors++;
   } catch (err) {
     const total = performance.now() - t0;
     b.latencies.push(total);
-    const kind = err?.name === 'AbortError' ? `timeout>${TIMEOUT_MS}ms` : (err?.cause?.code ?? err?.code ?? err?.name ?? 'unknown');
+    const kind = ac.signal.aborted && ac.signal.reason === 'run stopped' ? 'run stopped' : err?.name === 'AbortError' ? `timeout>${TIMEOUT_MS}ms` : (err?.cause?.code ?? err?.code ?? err?.name ?? 'unknown');
     tally(b.errors, String(kind));
     totals.errors++;
   } finally {
+    active.delete(ac);
     clearTimeout(timer);
     totals.requests++;
   }
@@ -178,18 +172,27 @@ async function virtualUser(id) {
   // Stagger starts so N users don't fire their first request on the same tick.
   await sleep(Math.random() * 200);
   while (running) {
-    if (totals.requests >= MAX_REQUESTS) { abort(`request budget (${MAX_REQUESTS}) reached`); return; }
-    if (totals.bytes >= MAX_BYTES) { abort(`byte budget (${(MAX_BYTES / 1048576).toFixed(0)} MB) reached`); return; }
     if (id >= stageCap) { await sleep(100); continue; }
+    if (!budget.takeRequest()) {
+      abort('request budget reached');
+      return;
+    }
     const route = picker[(Math.random() * picker.length) | 0];
     await hit(route);
   }
 }
 
-function abort(reason) {
+const active = new Set();
+const stopStages = new AbortController();
+
+function abort(reason, cancelRequests = false) {
+  if (cancelRequests) {
+    for (const request of active) request.abort('run stopped');
+  }
   if (!aborted) {
     aborted = reason;
     running = false;
+    stopStages.abort();
   }
 }
 
@@ -204,12 +207,12 @@ async function main() {
   console.log(`target      ${TARGET}`);
   console.log(`profile     ${args.vus ? `custom (${STAGES[0].vus} VUs × ${STAGES[0].sec}s)` : PROFILE}`);
   console.log(`routes      ${routes.length} (${routes.map((r) => r.name).join(', ')})`);
-  console.log(`budgets     ${MAX_REQUESTS} requests / ${(MAX_BYTES / 1048576).toFixed(0)} MB / ${TIMEOUT_MS}ms per request`);
+  console.log(`budgets     ${MAX_REQUESTS} requests / ${MAX_BYTES} body bytes / ${TIMEOUT_MS}ms per request`);
   console.log(`stages      ${STAGES.map((s) => `${s.vus}vu×${s.sec}s`).join(' → ')}`);
   console.log('');
 
   totals.started = Date.now();
-  process.on('SIGINT', () => { abort('interrupted (SIGINT)'); });
+  process.on('SIGINT', () => { abort('interrupted (SIGINT)', true); });
 
   // Live throughput sampler — the per-second line is what makes a knee visible.
   let lastReq = 0, lastErr = 0;
@@ -234,7 +237,11 @@ async function main() {
     // fine because a VU only exists as a pending promise.
     stageCap = vus;
     while (pool.length < vus) pool.push(virtualUser(pool.length));
-    await sleep(sec * 1000);
+    try {
+      await wait(sec * 1000, undefined, { signal: stopStages.signal });
+    } catch (error) {
+      if (!stopStages.signal.aborted) throw error;
+    }
   }
 
   running = false;
@@ -301,7 +308,7 @@ function report() {
   }
   console.log('\nstatus   ' + [...allStatus].sort().map(([k, v]) => `${k}:${v}`).join('  '));
   if ([...allCache.keys()].some((k) => k !== 'none')) {
-    console.log('cdn      ' + [...allCache].sort().map(([k, v]) => `${k}:${v}`).join('  ') + '   (x-vercel-cache)');
+    console.log('cdn      ' + [...allCache].sort().map(([k, v]) => `${k}:${v}`).join('  ') + '   (cache response headers)');
   }
   if (allErrors.size) {
     console.log('\x1b[31merrors   ' + [...allErrors].sort((a, z) => z[1] - a[1]).map(([k, v]) => `${k}:${v}`).join('  ') + '\x1b[0m');

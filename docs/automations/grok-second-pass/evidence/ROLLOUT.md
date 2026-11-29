@@ -1,30 +1,12 @@
-# Cursor collaborator recovery rollout
+# Verifying collaborator evidence
 
-Status: implementation under review, NOT installed. Do not interpret a source merge as runtime activation.
+A reviewer once treated artwork in a YouTube thumbnail as evidence of the broadcast's participants. Subsequent playback identified people the thumbnail interpretation had missed. The cloud reviewer also encountered a playback restriction that did not affect the human reviewer's session.
 
-Incident: [Ie3hjUX_0w4](https://www.vspodex.app/watch/youtube/Ie3hjUX_0w4) and [Cursor run](https://cursor.com/agents/bc-0d172647-8f79-4428-97ba-ff32eb089204). The run inspected only a thumbnail, labeled custom participant chibis as game cast without verification, and completed the database review. Owner-browser playback at 3:46 showed Cpt / NEKOTATSU / Towa. Later manual chips are not evidence of automation recovery. A diagnostic inside the same Cursor cloud environment reached YouTube's bot wall; the existing discovery MCP tool was not exposed there. This patch handles that limitation instead of assuming owner-browser playback can be reproduced in the cloud.
+The resulting checks separate visual identity, source availability and database completion.
 
-The deployed reverse-discovery backend belongs to the Grok Bot correction connection. Cursor receives a cache-only adapter reusing its SQL reader and matcher, generated from source. Provider-backed verification/search remains off; bounded native research remains a separate evidence route. No new token, broad connector, provider flag or corrective write capability is installed.
+- Record a capture as successful only after the image has been saved. A timeout, an obstructing dialog or an advertisement leaves playback unverified.
+- Track every stream in the original review scope, including streams that produce no usable evidence. Completing a partial batch cannot establish full coverage.
+- Distinguish a request for an out-of-scope stream from exhaustion of a shared lookup allowance. The former should consume no lookup budget.
+- Validate the deployed helper once against the selected runtime before enabling writes. Local fixtures can exercise blocked playback, file errors and batch accounting independently of a live external service.
 
-After at least two exact-head GPT-6 Pro review rounds, no valid actionable findings remain on the final head, and staging verification passes:
-
-1. Apply migration 0096 manually after 0095. It grants pure metadata matchers and a fixed lookup reservation, not budget-table DML. Verify both dedicated role grants and a bounded acceptance lookup. The cap is shared with Grok Bot.
-2. At the allowed production rollout, publish the reviewed evidence directory and BATCH-LIVE.md to the private runtime repository. Preserve its existing environment/AGENTS restrictions. For the eight scheduled reviewers, main must contain the same helpers before prompt refresh; do not direct them to unreviewed branch code.
-3. Build the private runtime snapshot, verify its commit/files and manifest, then update the dashboard BATCH-LIVE SHA-256 pin. Read back saved prompts. A push alone does not update a Cursor snapshot. Refresh all eight scheduled prompts consistently.
-4. Run one read-only actual-runtime canary: packaged frame helper and one cached lookup, no editorial writes, no reopening the incident batch. Verify real artifacts, output/transfer bounds, exact role, and tool access. No repeated capture of the same blocked player. Stop activation on unexpected capability or quota failures.
-5. Check the next ordinary ambiguous run's attempt record and database finish outcome. Do not synthesize webhooks, add retries, change schedules or claim a no-miss rate from one canary. Existing manually added chips must remain intact.
-
-Rollback: restore the prior saved prompt, runtime build and prompt hash together. Revoke EXECUTE on reserve_cursor_reverse_evidence from the two Cursor roles if disabling discovery. Leave existing editorial grants, the Grok Bot tool and shared counters intact. Do not reset budgets or replay blocked batches.
-
-Quota impact:
-- Meters: bounded Supabase metadata/connection usage and Cursor research time/traffic; one staging deployment and finite hosted smoke; existing ChatGPT review quota.
-- Expected delta: <=20 shared cached lookups/day, <=480,000 raw JSON bytes/day plus protocol; zero YouTube/Gemini API calls. At most one 20s player session/run, with 8 MiB observed transfer stop threshold and <=2 × 1 MiB images. No new schedule, service or worker deploy.
-- Guard/measurement: fixed daily SQL reservation, actual batch ownership, one local lookup attempt/run, SQL/output time/byte limits, capture deadline/receipt, local tests, and a finite real-runtime canary before activation. See PLAN.md for assumptions and transfer overhead limitations.
-
-## Review record
-
-Round 1: [GPT-6 Pro review](https://chatgpt.com/c/6ab1104f-1cc4-83ee-8cef-8fbe629d5155) examined c9077447cdb16fe32a33d1acef0e8d83a2b46813 and requested changes. All five findings were accepted: require the explicit participation-resolution flag; commit capture success only after artifact write; preserve localized and page-level diagnostics; aggregate scheduled chunks against the complete scope; distinguish scope rejection from budget denial. The follow-up implementation includes process fixtures for screenshot rejection/timeout/write failure, multilingual/consent/fallback diagnostics and cleanup; scheduled 65-row/empty/duplicate/omission checks; and a SQL-to-adapter test with an unchanged zero budget on scope rejection. These are local synthetic tests, not Cursor-cloud playback acceptance. No finding was rejected.
-
-Round 2 reviewed 2841be8c2d202a2c2f629debde8951bc1f577f71 in the same conversation and confirmed all five fixes. Two remaining P2 findings were accepted: generic alerts/nonmodal dialogs falsely reported playback denial, and an advancing preroll could terminate capture as broadcast evidence. The follow-up classifies notifications as diagnostics, retains unknown modals as unverified, observes the requested player's ad state and waits for non-ad playback within the existing session. Process regressions cover both nonblocking notification cases, unknown modals, short-ad-to-broadcast transition and persistent ads; no ad is paused, sought or accepted as broadcast playback. No finding was rejected. Actual platform selectors still require the finite cloud canary; synthetic tests do not prove real-runtime acceptance.
-
-Round 3 reviewed 7d83655dc9ffcdbcc634b4fe55a39ffd004847b1 and confirmed the notification/ad fixes, with the original five findings still closed. One P2 finding was accepted: visible modals without innerText were omitted from obstruction detection. The follow-up detects visible modal presence independently of text, preserves a bounded aria-label when available, and retains the modal source even when no text/label exists. Local process regressions cover textless labeled and unlabeled modals, a disappearing modal, and a hidden modal. Persisting obstructions remain unverified with no playback controls; removal permits fresh observation in the same session. No finding was rejected.
+The [evidence workflow](WORKFLOW.md) defines the observations and completion criteria. The [implementation plan](PLAN.md) describes the limits on discovery and capture.

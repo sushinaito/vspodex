@@ -11,7 +11,7 @@
  *                                  it, and only as a bounded bootstrap.
  *   - liveBroadcasts.list:     1
  *
- * Daily quota per API key: 10,000 units (free tier). The adapter rotates
+ * Ordinary daily quota is shared by keys in one project. The adapter rotates
  * across `YOUTUBE_API_KEYS` (comma-separated) and surfaces 403 quotaExceeded
  * by throwing PlatformError(code='quota_exceeded') so callers can back off.
  */

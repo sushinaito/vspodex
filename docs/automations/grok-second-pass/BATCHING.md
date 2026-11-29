@@ -1,8 +1,7 @@
 # Cursor go-live batching experiment
 
 Production was explicitly activated September 15 JST after the hosted synthetic
-trial and a real production canary. See the [rollout receipt and rollback
-instructions](production/ROLLOUT-2026-09-15.md). New installations still default
+trial and a real production canary. New installations still default
 off; source merges do not activate them.
 
 Migration 0074 creates a private queue, disabled capture triggers and a NOLOGIN
@@ -64,9 +63,7 @@ provisioned disposable server, set only `TSUKIMI_TEST_DATABASE_URL` to
 
 These local tests verify SQL dispatch/ownership. The separate hosted synthetic
 trial subsequently passed real pg_net delivery, Cursor claim/finish, duplicate
-rejection and guarded corrections with seven deliveries; see the
-[receipts and limitations](trial/RESULTS-2026-09-14.md) and
-[repeatable fixture setup](trial/README.md). Synthetic evidence does not prove
+rejection and guarded corrections with seven deliveries. Synthetic evidence does not prove
 real-person research quality or production token savings. The subsequent
 production canary verified actual research and completion before activation;
 token savings remain unmeasured. A repeat must account for inherited secret scopes, the saved snapshot
@@ -75,9 +72,7 @@ checkout and an approved database network path before sending a webhook.
 1. Create a webhook-only Cursor test automation with a disposable DB environment.
    Attach no production DB, GitHub findings, Discord or platform secrets. Use
    synthetic fixtures and the `cursor_batch_reviewer` identity.
-2. Prepend the [synthetic adapter](trial/REVIEW.md) to
-   [BATCH-LIVE.md](BATCH-LIVE.md), supply its reviewed fixture runner, and read
-   the saved prompt back. The batch prompt is generated from
+2. Configure [the batch prompt](BATCH-LIVE.md) with synthetic inputs and read the saved prompt back. The batch prompt is generated from
    current LIVE rules; run `node scripts/automation-cursor-batch.mjs [--check]`
    when LIVE changes. Keep the existing production hook's LIVE prompt.
 3. Apply 0020, 0063, 0074 and 0078 to the fixture database, enable capture there, and
@@ -96,8 +91,7 @@ checkout and an approved database network path before sending a webhook.
    legacy role script for this login. Check the product-table ACLs/security advisors and verify the actual
    connection. Supabase's inherited pg_net access is an existing direct-SQL
    platform permission, not a batching correctness gate; do not claim this
-   role is isolated from every internal schema. See the
-   [production preflight note](production/NET-ACCESS-NOTE.md).
+   role is isolated from every internal schema.
 6. Explicitly deploy the existing Render worker with
    `CURSOR_REVIEW_BATCH_ENABLED=true` while DB mode stays disabled. Check one
    zero-counter drain. Optionally use `batch-mode.sql` with `-v mode=shadow`:

@@ -1,12 +1,8 @@
 /**
- * Long-running daemon for Render free-tier deployment.
- *
- * The "background worker" service type is paid-only on Render, so we package
- * the polling loop as a "web service" — a process that exposes HTTP — even
- * though no real client calls our endpoints. The minimum HTTP surface (a
- * /health probe and a default 200 response) satisfies Render's health check
- * and gives an external GitHub Actions cron something to ping every 5 min
- * to defeat the 15-min spin-down. (Pattern stolen from vspo-proxy.)
+ * Long-running polling daemon with an HTTP listener for review integrations,
+ * monitoring, and Render's deployment health check. Continuous
+ * polling requires an always-on service. The health-listener pattern was
+ * inspired by vspo-proxy.
  *
  * Layout vs runPoll:
  *   - runPoll spins until SIGINT/SIGTERM. We reuse it untouched.

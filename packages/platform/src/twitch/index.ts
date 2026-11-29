@@ -421,7 +421,8 @@ export function parseTwitchLogin(input: string): string {
   if (/^[a-zA-Z0-9_]{3,25}$/.test(t)) return t.toLowerCase();
   try {
     const u = new URL(t);
-    if (u.hostname.endsWith('twitch.tv')) {
+    if (['http:', 'https:'].includes(u.protocol) &&
+        (u.hostname === 'twitch.tv' || u.hostname.endsWith('.twitch.tv'))) {
       const segment = u.pathname.replace(/^\/+|\/+$/g, '').split('/')[0];
       if (segment) return segment.toLowerCase();
     }
