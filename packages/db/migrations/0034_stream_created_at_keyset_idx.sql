@@ -1,0 +1,46 @@
+-- Support the event-detection backfill's keyset walk over `stream`.
+--
+-- Three scans introduced or fixed in the event-detection hardening pass all
+-- order by stream.created_at DESC and page through it, and none of them had an
+-- index to walk:
+--
+--   * apps/worker/src/cli/detect-events.ts pickUngroupedStreams — now a
+--     compound (created_at, id) row-value cursor under
+--     `ORDER BY s.created_at DESC, s.id DESC`. Correct without an index, but
+--     Postgres re-sorts the whole qualifying set on every page, so a backfill
+--     over BACKFILL_PEER_WINDOW_HOURS (5 years) sorts the entire table once per
+--     batch.
+--   * the two peer scans in apps/worker/src/lib/group-events.ts — both gained
+--     `ORDER BY created_at DESC` so PEER_SCAN_LIMIT slices the most recent
+--     matching rows rather than an arbitrary sequential-scan prefix. The sort
+--     is the point of the fix; this index is what makes it cheap.
+--
+-- `stream` already carries stream_status_scheduled_idx, stream_channel_status_idx
+-- and stream_actual_start_idx (0000_initial), but nothing on created_at.
+--
+-- Column order mirrors the ORDER BY exactly, including DESC on both keys: a
+-- row-value cursor `(created_at, id) < (?, ?)` can only be answered as an index
+-- range scan when the index's key order matches the sort. (Postgres can walk a
+-- btree backwards, so ASC/ASC would also serve a DESC/DESC sort — DESC/DESC is
+-- written out so the index reads as the literal shape of the query it exists
+-- for, and so a future ORDER BY that adds NULLS LAST doesn't quietly stop
+-- matching. created_at is NOT NULL, so null ordering is moot today.)
+--
+-- Deliberately NOT partial on `is_hidden = false`: the peer scans do not all
+-- filter on is_hidden, and a partial index that half the callers can't use is
+-- worse than a plain one on a table this size.
+--
+-- NOTE: migration tracking on this project is known-broken (`pnpm db migrate`
+-- fails on enum re-create, and meta/_journal.json is far behind this
+-- directory). Apply this file to production MANUALLY. It is strictly additive
+-- and idempotent, so re-applying it is a no-op.
+--
+-- Plain CREATE INDEX takes a brief ACCESS EXCLUSIVE-equivalent lock (it blocks
+-- writes to `stream` for the duration of the build). `stream` is small enough
+-- that this is sub-second; if it has grown, run the CONCURRENTLY form by hand
+-- instead — it cannot live in this file because CREATE INDEX CONCURRENTLY
+-- cannot run inside a transaction block:
+--   CREATE INDEX CONCURRENTLY IF NOT EXISTS stream_created_at_id_idx
+--     ON stream (created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS stream_created_at_id_idx
+  ON stream USING btree (created_at DESC, id DESC);

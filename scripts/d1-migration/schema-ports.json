@@ -1,0 +1,2063 @@
+{
+  "version": 1,
+  "checks": {
+    "cursor_review.batches.batches_check": {
+      "source": "CHECK ((((cardinality(live_ids) >= 1) AND (cardinality(live_ids) <= 64)) AND (live_ids <@ stream_ids)))",
+      "mode": "trigger",
+      "expression": "((((json_array_length(live_ids) >= 1) AND (json_array_length(live_ids) <= 64)) AND (NOT EXISTS(SELECT 1 FROM json_each(live_ids) member WHERE member.type='null' OR NOT EXISTS(SELECT 1 FROM json_each(stream_ids) allowed WHERE allowed.value=member.value)))))",
+      "complex": true
+    },
+    "cursor_review.batches.batches_state_check": {
+      "source": "CHECK ((state = ANY (ARRAY['dispatched'::text, 'running'::text, 'completed'::text, 'failed'::text])))",
+      "mode": "check",
+      "expression": "((state IN ('dispatched', 'running', 'completed', 'failed')))",
+      "complex": false
+    },
+    "cursor_review.batches.batches_stream_ids_check": {
+      "source": "CHECK (((cardinality(stream_ids) >= 1) AND (cardinality(stream_ids) <= 64)))",
+      "mode": "check",
+      "expression": "(((json_array_length(stream_ids) >= 1) AND (json_array_length(stream_ids) <= 64)))",
+      "complex": false
+    },
+    "cursor_review.config.config_daily_limit_check": {
+      "source": "CHECK (((daily_limit >= 1) AND (daily_limit <= 24)))",
+      "mode": "check",
+      "expression": "(((daily_limit >= 1) AND (daily_limit <= 24)))",
+      "complex": false
+    },
+    "cursor_review.config.config_dispatched_check": {
+      "source": "CHECK (((dispatched >= 0) AND (dispatched <= 24)))",
+      "mode": "check",
+      "expression": "(((dispatched >= 0) AND (dispatched <= 24)))",
+      "complex": false
+    },
+    "cursor_review.config.config_id_check": {
+      "source": "CHECK (id)",
+      "mode": "check",
+      "expression": "(id)",
+      "complex": false
+    },
+    "cursor_review.config.config_mode_check": {
+      "source": "CHECK ((mode = ANY (ARRAY['disabled'::text, 'shadow'::text, 'active'::text, 'pull'::text])))",
+      "mode": "check",
+      "expression": "((mode IN ('disabled', 'shadow', 'active', 'pull')))",
+      "complex": false
+    },
+    "cursor_review.config.cursor_review_config_endpoint_check": {
+      "source": "CHECK (((mode <> 'active'::text) OR ((url IS NOT NULL) AND (api_key IS NOT NULL) AND (length(api_key) > 10) AND ((url ~~ 'https://api.cursor.com/%'::text) OR (url ~ '^https://api2[.]cursor[.]sh/automations/webhook/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text)))))",
+      "mode": "check",
+      "expression": "mode <> 'active' OR (url IS NOT NULL AND api_key IS NOT NULL AND length(api_key)>10 AND (substr(url,1,23)='https://api.cursor.com/' OR (substr(url,1,43)='https://api2.cursor.sh/automations/webhook/' AND (length(substr(url,44))=36 AND substr(substr(url,44),9,1)='-' AND substr(substr(url,44),14,1)='-' AND substr(substr(url,44),19,1)='-' AND substr(substr(url,44),24,1)='-' AND length(replace(substr(url,44),'-',''))=32 AND substr(url,44) NOT GLOB '*[^0-9a-f-]*'))))",
+      "complex": true
+    },
+    "cursor_review.groups.groups_check": {
+      "source": "CHECK (((live_ids <@ stream_ids) AND (covered_ids <@ live_ids)))",
+      "mode": "trigger",
+      "expression": "(((NOT EXISTS(SELECT 1 FROM json_each(live_ids) member WHERE member.type='null' OR NOT EXISTS(SELECT 1 FROM json_each(stream_ids) allowed WHERE allowed.value=member.value))) AND (NOT EXISTS(SELECT 1 FROM json_each(covered_ids) member WHERE member.type='null' OR NOT EXISTS(SELECT 1 FROM json_each(live_ids) allowed WHERE allowed.value=member.value)))))",
+      "complex": true
+    },
+    "cursor_review.groups.groups_runs_check": {
+      "source": "CHECK (((runs >= 0) AND (runs <= 2)))",
+      "mode": "check",
+      "expression": "(((runs >= 0) AND (runs <= 2)))",
+      "complex": false
+    },
+    "cursor_review.groups.groups_stream_ids_check": {
+      "source": "CHECK (((cardinality(stream_ids) >= 1) AND (cardinality(stream_ids) <= 64)))",
+      "mode": "check",
+      "expression": "(((json_array_length(stream_ids) >= 1) AND (json_array_length(stream_ids) <= 64)))",
+      "complex": false
+    },
+    "public.channel_platform_link.channel_poll_lease_pair": {
+      "source": "CHECK (((poll_lease_owner IS NULL) = (poll_lease_expires_at IS NULL)))",
+      "mode": "check",
+      "expression": "(((poll_lease_owner IS NULL) = (poll_lease_expires_at IS NULL)))",
+      "complex": false
+    },
+    "public.chat_event.chat_event_event_type_check": {
+      "source": "CHECK ((event_type = ANY (ARRAY['superchat'::text, 'super_sticker'::text, 'pinned'::text, 'owner_message'::text, 'moderator_message'::text, 'roster_member_chat'::text])))",
+      "mode": "check",
+      "expression": "((event_type IN ('superchat', 'super_sticker', 'pinned', 'owner_message', 'moderator_message', 'roster_member_chat')))",
+      "complex": false
+    },
+    "public.chat_event.chat_event_roster_chat_requires_match_check": {
+      "source": "CHECK (((event_type <> 'roster_member_chat'::text) OR (author_channel_uuid IS NOT NULL)))",
+      "mode": "check",
+      "expression": "(((event_type <> 'roster_member_chat') OR (author_channel_uuid IS NOT NULL)))",
+      "complex": false
+    },
+    "public.chat_event.chat_event_sc_only_paid_check": {
+      "source": "CHECK (((amount_micros IS NULL) OR (event_type = ANY (ARRAY['superchat'::text, 'super_sticker'::text]))))",
+      "mode": "check",
+      "expression": "(((amount_micros IS NULL) OR (event_type IN ('superchat', 'super_sticker'))))",
+      "complex": false
+    },
+    "public.chat_event.chat_event_sc_pair_check": {
+      "source": "CHECK (((amount_micros IS NULL) = (currency IS NULL)))",
+      "mode": "check",
+      "expression": "(((amount_micros IS NULL) = (currency IS NULL)))",
+      "complex": false
+    },
+    "public.chat_ingest_state.chat_ingest_state_mode_check": {
+      "source": "CHECK ((mode = ANY (ARRAY['live'::text, 'replay'::text])))",
+      "mode": "check",
+      "expression": "((mode IN ('live', 'replay')))",
+      "complex": false
+    },
+    "public.chat_ingest_state.chat_ingest_state_status_check": {
+      "source": "CHECK ((status = ANY (ARRAY['active'::text, 'completed'::text, 'error'::text, 'skipped'::text])))",
+      "mode": "check",
+      "expression": "((status IN ('active', 'completed', 'error', 'skipped')))",
+      "complex": false
+    },
+    "public.clip_channel.clip_channel_discovered_via_check": {
+      "source": "CHECK (((discovered_via IS NULL) OR (discovered_via = ANY (ARRAY['search'::text, 'manual'::text, 'description-link'::text]))))",
+      "mode": "check",
+      "expression": "(((discovered_via IS NULL) OR (discovered_via IN ('search', 'manual', 'description-link'))))",
+      "complex": false
+    },
+    "public.clip_channel.clip_channel_language_check": {
+      "source": "CHECK (((language IS NULL) OR (language = ANY (ARRAY['zh-Hant'::text, 'zh-Hans'::text, 'en'::text, 'ja'::text, 'ko'::text, 'other'::text]))))",
+      "mode": "check",
+      "expression": "(((language IS NULL) OR (language IN ('zh-Hant', 'zh-Hans', 'en', 'ja', 'ko', 'other'))))",
+      "complex": false
+    },
+    "public.clip_channel.clip_channel_language_confidence_check": {
+      "source": "CHECK (((language_confidence IS NULL) OR ((language_confidence >= (0)::double precision) AND (language_confidence <= (1)::double precision))))",
+      "mode": "check",
+      "expression": "(((language_confidence IS NULL) OR ((language_confidence >= (0)) AND (language_confidence <= (1)))))",
+      "complex": false
+    },
+    "public.clip_channel.clip_channel_language_source_check": {
+      "source": "CHECK (((language_source IS NULL) OR (language_source = ANY (ARRAY['metadata'::text, 'model'::text, 'heuristic'::text, 'manual'::text]))))",
+      "mode": "check",
+      "expression": "(((language_source IS NULL) OR (language_source IN ('metadata', 'model', 'heuristic', 'manual'))))",
+      "complex": false
+    },
+    "public.clip_rss_fallback_budget.clip_rss_fallback_budget_check": {
+      "source": "CHECK ((sweep_units_reserved <= units_reserved))",
+      "mode": "check",
+      "expression": "((sweep_units_reserved <= units_reserved))",
+      "complex": false
+    },
+    "public.clip_rss_fallback_budget.clip_rss_fallback_budget_id_check": {
+      "source": "CHECK (id)",
+      "mode": "check",
+      "expression": "(id)",
+      "complex": false
+    },
+    "public.clip_rss_fallback_budget.clip_rss_fallback_budget_sweep_units_reserved_check": {
+      "source": "CHECK (((sweep_units_reserved >= 0) AND (sweep_units_reserved <= 100)))",
+      "mode": "check",
+      "expression": "(((sweep_units_reserved >= 0) AND (sweep_units_reserved <= 100)))",
+      "complex": false
+    },
+    "public.clip_rss_fallback_budget.clip_rss_fallback_budget_units_reserved_check": {
+      "source": "CHECK (((units_reserved >= 0) AND (units_reserved <= 300)))",
+      "mode": "check",
+      "expression": "(((units_reserved >= 0) AND (units_reserved <= 300)))",
+      "complex": false
+    },
+    "public.clip_video.clip_video_attribution_check": {
+      "source": "CHECK ((attribution_method = ANY (ARRAY['description-link'::text, 'manual'::text, 'unresolved'::text])))",
+      "mode": "check",
+      "expression": "((attribution_method IN ('description-link', 'manual', 'unresolved')))",
+      "complex": false
+    },
+    "public.clip_video.clip_video_detected_language_check": {
+      "source": "CHECK (((detected_language IS NULL) OR (detected_language = ANY (ARRAY['zh-Hant'::text, 'zh-Hans'::text, 'en'::text, 'ja'::text, 'ko'::text, 'other'::text]))))",
+      "mode": "check",
+      "expression": "(((detected_language IS NULL) OR (detected_language IN ('zh-Hant', 'zh-Hans', 'en', 'ja', 'ko', 'other'))))",
+      "complex": false
+    },
+    "public.clip_video.clip_video_detected_language_source_check": {
+      "source": "CHECK (((detected_language_source IS NULL) OR (detected_language_source = ANY (ARRAY['metadata'::text, 'model'::text, 'heuristic'::text, 'manual'::text]))))",
+      "mode": "check",
+      "expression": "(((detected_language_source IS NULL) OR (detected_language_source IN ('metadata', 'model', 'heuristic', 'manual'))))",
+      "complex": false
+    },
+    "public.clip_video.clip_video_duration_check": {
+      "source": "CHECK (((duration_seconds IS NULL) OR (duration_seconds >= 0)))",
+      "mode": "check",
+      "expression": "(((duration_seconds IS NULL) OR (duration_seconds >= 0)))",
+      "complex": false
+    },
+    "public.clip_video.clip_video_language_check": {
+      "source": "CHECK (((language IS NULL) OR (language = ANY (ARRAY['zh-Hant'::text, 'zh-Hans'::text, 'en'::text, 'ja'::text, 'ko'::text, 'other'::text]))))",
+      "mode": "check",
+      "expression": "(((language IS NULL) OR (language IN ('zh-Hant', 'zh-Hans', 'en', 'ja', 'ko', 'other'))))",
+      "complex": false
+    },
+    "public.clip_video.clip_video_language_confidence_check": {
+      "source": "CHECK (((language_confidence IS NULL) OR ((language_confidence >= (0)::double precision) AND (language_confidence <= (1)::double precision))))",
+      "mode": "check",
+      "expression": "(((language_confidence IS NULL) OR ((language_confidence >= (0)) AND (language_confidence <= (1)))))",
+      "complex": false
+    },
+    "public.clip_video.clip_video_status_check": {
+      "source": "CHECK ((status = ANY (ARRAY['visible'::text, 'hidden'::text, 'pending'::text])))",
+      "mode": "check",
+      "expression": "((status IN ('visible', 'hidden', 'pending')))",
+      "complex": false
+    },
+    "public.clip_video.clip_video_view_count_check": {
+      "source": "CHECK (((view_count IS NULL) OR (view_count >= 0)))",
+      "mode": "check",
+      "expression": "(((view_count IS NULL) OR (view_count >= 0)))",
+      "complex": false
+    },
+    "public.external_live_control.external_live_control_id_check": {
+      "source": "CHECK (id)",
+      "mode": "check",
+      "expression": "(id)",
+      "complex": false
+    },
+    "public.external_live_control.external_live_control_twitch_requests_check": {
+      "source": "CHECK (((twitch_requests >= 0) AND (twitch_requests <= 4096)))",
+      "mode": "check",
+      "expression": "(((twitch_requests >= 0) AND (twitch_requests <= 4096)))",
+      "complex": false
+    },
+    "public.external_live_cup_schedule.external_live_cup_schedule_day_check": {
+      "source": "CHECK ((day = ((opens_at AT TIME ZONE 'Asia/Tokyo'::text))::date))",
+      "mode": "check",
+      "expression": "opens_at >= '1952-01-01T00:00:00.000000Z' AND coalesce(day = date(substr(opens_at,1,19) || 'Z','+9 hours'),0)",
+      "complex": true,
+      "note": "Asia/Tokyo is exactly +9 hours from 1952 on (its last daylight saving time ended in 1951); an earlier opening, or one whose JST date is past 9999-12-31, is refused. schema.test.mjs compares rows with PostgreSQL."
+    },
+    "public.external_live_cup_schedule.external_live_cup_schedule_length_check": {
+      "source": "CHECK (((closes_at > opens_at) AND ((closes_at - opens_at) <= '00:45:00'::interval)))",
+      "mode": "check",
+      "expression": "closes_at > opens_at AND coalesce(closes_at <= (strftime('%Y-%m-%dT%H:%M:%S',substr(opens_at,1,19) || 'Z','+45 minutes') || substr(opens_at,20,7) || 'Z'),1)",
+      "complex": true,
+      "note": "Canonical timestamp text orders as time; the shift keeps the microseconds. Past 9999-12-31 the shift is NULL and every representable end is within 45 minutes. schema.test.mjs compares rows with PostgreSQL."
+    },
+    "public.external_refresh_viewer_budget.external_refresh_viewer_budget_platform_check": {
+      "source": "CHECK ((platform = ANY (ARRAY['youtube'::text, 'twitch'::text])))",
+      "mode": "check",
+      "expression": "((platform IN ('youtube', 'twitch')))",
+      "complex": false
+    },
+    "public.external_streamer.external_streamer_secondary_distinct_check": {
+      "source": "CHECK (((secondary_platform IS NULL) OR (secondary_platform <> platform)))",
+      "mode": "check",
+      "expression": "(((secondary_platform IS NULL) OR (secondary_platform <> platform)))",
+      "complex": false
+    },
+    "public.external_streamer.external_streamer_wrong_kamito_account_check": {
+      "source": "CHECK ((NOT ((lower(COALESCE(platform_channel_id, ''::text)) = 'ucupdgqgfa4rw7mklvk7wwyg'::text) OR (lower(COALESCE(secondary_channel_id, ''::text)) = 'ucupdgqgfa4rw7mklvk7wwyg'::text) OR ((lower(COALESCE(platform, 'youtube'::text)) = 'youtube'::text) AND ((lower(ltrim(btrim(COALESCE(platform_handle, ''::text)), '@'::text)) = ANY (ARRAY['kamitochannel'::text, 'ucupdgqgfa4rw7mklvk7wwyg'::text])) OR (lower(ltrim(btrim(raw_name), '@'::text)) = ANY (ARRAY['kamitochannel'::text, 'ucupdgqgfa4rw7mklvk7wwyg'::text])))) OR ((lower(COALESCE(secondary_platform, 'youtube'::text)) = 'youtube'::text) AND (lower(ltrim(btrim(COALESCE(secondary_handle, ''::text)), '@'::text)) = ANY (ARRAY['kamitochannel'::text, 'ucupdgqgfa4rw7mklvk7wwyg'::text]))) OR is_blocked_kamito_account_url(channel_url) OR is_blocked_kamito_account_url(secondary_channel_url))))",
+      "mode": "identity-boundary",
+      "enforcedBy": "Definition-pinned database INSERT/UPDATE triggers preserve both identifier and URL slots"
+    },
+    "public.external_streamer_live_state.external_live_pending_archives_bound": {
+      "source": "CHECK (((jsonb_typeof(pending_archives) = 'array'::text) AND (jsonb_array_length(pending_archives) <= 5) AND (octet_length((pending_archives)::text) <= 1024)))",
+      "mode": "archive-boundary",
+      "expression": "(((json_type(pending_archives) = 'array') AND (json_array_length(pending_archives) <= 5) AND (length(CAST(pending_archives AS BLOB)) <= 1024)))",
+      "complex": true
+    },
+    "public.external_streamer_live_state.external_streamer_live_state_account_key_check": {
+      "source": "CHECK (((length(account_key) >= 1) AND (length(account_key) <= 256)))",
+      "mode": "check",
+      "expression": "(((length(account_key) >= 1) AND (length(account_key) <= 256)))",
+      "complex": false
+    },
+    "public.external_streamer_live_state.external_streamer_live_state_failures_check": {
+      "source": "CHECK (((failures >= 0) AND (failures <= 100)))",
+      "mode": "check",
+      "expression": "(((failures >= 0) AND (failures <= 100)))",
+      "complex": false
+    },
+    "public.external_streamer_live_state.external_streamer_live_state_platform_check": {
+      "source": "CHECK ((platform = ANY (ARRAY['youtube'::text, 'twitch'::text])))",
+      "mode": "check",
+      "expression": "((platform IN ('youtube', 'twitch')))",
+      "complex": false
+    },
+    "public.external_streamer_live_state.external_streamer_live_state_state_check": {
+      "source": "CHECK ((state = ANY (ARRAY['checking'::text, 'live'::text, 'offline'::text, 'unavailable'::text])))",
+      "mode": "check",
+      "expression": "((state IN ('checking', 'live', 'offline', 'unavailable')))",
+      "complex": false
+    },
+    "public.google_youtube_quota_day.google_youtube_quota_day_units_used_check": {
+      "source": "CHECK ((units_used >= 0))",
+      "mode": "check",
+      "expression": "((units_used >= 0))",
+      "complex": false
+    },
+    "public.google_youtube_quota_sync.google_youtube_quota_sync_attempts_check": {
+      "source": "CHECK (((attempts >= 0) AND (attempts <= 144)))",
+      "mode": "check",
+      "expression": "(((attempts >= 0) AND (attempts <= 144)))",
+      "complex": false
+    },
+    "public.google_youtube_quota_sync.google_youtube_quota_sync_daily_limit_check": {
+      "source": "CHECK ((daily_limit > 0))",
+      "mode": "check",
+      "expression": "((daily_limit > 0))",
+      "complex": false
+    },
+    "public.grok_correction_budget.grok_correction_budget_bucket_check": {
+      "source": "CHECK ((bucket = ANY (ARRAY['capabilities'::text, 'snapshots'::text, 'corrections'::text, 'rows'::text])))",
+      "mode": "check",
+      "expression": "((bucket IN ('capabilities', 'snapshots', 'corrections', 'rows')))",
+      "complex": false
+    },
+    "public.grok_correction_budget.grok_correction_budget_day_used_check": {
+      "source": "CHECK ((day_used >= 0))",
+      "mode": "check",
+      "expression": "((day_used >= 0))",
+      "complex": false
+    },
+    "public.grok_correction_budget.grok_correction_budget_hour_used_check": {
+      "source": "CHECK ((hour_used >= 0))",
+      "mode": "check",
+      "expression": "((hour_used >= 0))",
+      "complex": false
+    },
+    "public.llm_request_budget.llm_request_budget_requests_reserved_check": {
+      "source": "CHECK ((requests_reserved >= 0))",
+      "mode": "check",
+      "expression": "((requests_reserved >= 0))",
+      "complex": false
+    },
+    "public.note_storage_budget.note_storage_budget_id_check": {
+      "source": "CHECK ((id = 1))",
+      "mode": "check",
+      "expression": "((id = 1))",
+      "complex": false
+    },
+    "public.note_storage_budget.note_storage_budget_measured_database_bytes_check": {
+      "source": "CHECK ((measured_database_bytes >= 0))",
+      "mode": "check",
+      "expression": "((measured_database_bytes >= 0))",
+      "complex": false
+    },
+    "public.note_storage_budget.note_storage_budget_reserved_bytes_check": {
+      "source": "CHECK ((reserved_bytes >= 0))",
+      "mode": "check",
+      "expression": "((reserved_bytes >= 0))",
+      "complex": false
+    },
+    "public.notification_outbox.notification_outbox_attempts_nonneg_check": {
+      "source": "CHECK ((attempts >= 0))",
+      "mode": "check",
+      "expression": "((attempts >= 0))",
+      "complex": false
+    },
+    "public.notification_outbox.notification_outbox_kind_check": {
+      "source": "CHECK ((kind = ANY (ARRAY['live'::text, 'scheduled'::text])))",
+      "mode": "check",
+      "expression": "((kind IN ('live', 'scheduled')))",
+      "complex": false
+    },
+    "public.notification_outbox.notification_outbox_outcome_check": {
+      "source": "CHECK (((outcome IS NULL) OR (outcome = ANY (ARRAY['sent'::text, 'skipped_stale'::text, 'skipped_hidden'::text, 'failed'::text]))))",
+      "mode": "check",
+      "expression": "(((outcome IS NULL) OR (outcome IN ('sent', 'skipped_stale', 'skipped_hidden', 'failed'))))",
+      "complex": false
+    },
+    "public.notification_outbox.notification_outbox_settled_pair_check": {
+      "source": "CHECK (((settled_at IS NULL) = (outcome IS NULL)))",
+      "mode": "check",
+      "expression": "(((settled_at IS NULL) = (outcome IS NULL)))",
+      "complex": false
+    },
+    "public.performance.performance_score_check": {
+      "source": "CHECK (((classifier_score IS NULL) OR ((classifier_score >= (0)::double precision) AND (classifier_score <= (1)::double precision))))",
+      "mode": "check",
+      "expression": "(((classifier_score IS NULL) OR ((classifier_score >= (0)) AND (classifier_score <= (1)))))",
+      "complex": false
+    },
+    "public.performance.performance_type_check": {
+      "source": "CHECK ((performance_type = ANY (ARRAY['cover_video'::text, 'mv'::text, 'original'::text, 'studio_release'::text])))",
+      "mode": "check",
+      "expression": "((performance_type IN ('cover_video', 'mv', 'original', 'studio_release')))",
+      "complex": false
+    },
+    "public.private_grok_webhook.private_grok_webhook_id_check": {
+      "source": "CHECK (id)",
+      "mode": "check",
+      "expression": "(id)",
+      "complex": false
+    },
+    "public.product_usage_control.product_usage_control_scope_check": {
+      "source": "CHECK ((scope = ANY (ARRAY['production'::text, 'preview'::text])))",
+      "mode": "check",
+      "expression": "((scope IN ('production', 'preview')))",
+      "complex": false
+    },
+    "public.product_usage_daily.product_usage_daily_attempted_check": {
+      "source": "CHECK (((attempted >= 0) AND (attempted <= 127)))",
+      "mode": "check",
+      "expression": "(((attempted >= 0) AND (attempted <= 127)))",
+      "complex": false
+    },
+    "public.product_usage_daily.product_usage_daily_exposed_check": {
+      "source": "CHECK (((exposed >= 0) AND (exposed <= 127)))",
+      "mode": "check",
+      "expression": "(((exposed >= 0) AND (exposed <= 127)))",
+      "complex": false
+    },
+    "public.product_usage_daily.product_usage_daily_failed_check": {
+      "source": "CHECK (((failed >= 0) AND (failed <= 127)))",
+      "mode": "check",
+      "expression": "(((failed >= 0) AND (failed <= 127)))",
+      "complex": false
+    },
+    "public.product_usage_daily.product_usage_daily_succeeded_check": {
+      "source": "CHECK (((succeeded >= 0) AND (succeeded <= 127)))",
+      "mode": "check",
+      "expression": "(((succeeded >= 0) AND (succeeded <= 127)))",
+      "complex": false
+    },
+    "public.product_usage_day.product_usage_day_batches_check": {
+      "source": "CHECK (((batches >= 0) AND (batches <= 3000)))",
+      "mode": "check",
+      "expression": "(((batches >= 0) AND (batches <= 3000)))",
+      "complex": false
+    },
+    "public.product_usage_day.product_usage_day_identities_check": {
+      "source": "CHECK (((identities >= 0) AND (identities <= 1000)))",
+      "mode": "check",
+      "expression": "(((identities >= 0) AND (identities <= 1000)))",
+      "complex": false
+    },
+    "public.reverse_collaborator_budget.reverse_collaborator_budget_id_check": {
+      "source": "CHECK (id)",
+      "mode": "check",
+      "expression": "(id)",
+      "complex": false
+    },
+    "public.reverse_collaborator_budget.reverse_collaborator_budget_lookups_check": {
+      "source": "CHECK (((lookups >= 0) AND (lookups <= 20)))",
+      "mode": "check",
+      "expression": "(((lookups >= 0) AND (lookups <= 20)))",
+      "complex": false
+    },
+    "public.reverse_collaborator_budget.reverse_collaborator_budget_ordinary_check": {
+      "source": "CHECK (((ordinary >= 0) AND (ordinary <= 60)))",
+      "mode": "check",
+      "expression": "(((ordinary >= 0) AND (ordinary <= 60)))",
+      "complex": false
+    },
+    "public.reverse_collaborator_budget.reverse_collaborator_budget_searches_check": {
+      "source": "CHECK (((searches >= 0) AND (searches <= 20)))",
+      "mode": "check",
+      "expression": "(((searches >= 0) AND (searches <= 20)))",
+      "complex": false
+    },
+    "public.song.song_release_year_check": {
+      "source": "CHECK (((release_year IS NULL) OR ((release_year >= 1900) AND (release_year <= 2100))))",
+      "mode": "check",
+      "expression": "(((release_year IS NULL) OR ((release_year >= 1900) AND (release_year <= 2100))))",
+      "complex": false
+    },
+    "public.song.song_type_check": {
+      "source": "CHECK ((song_type = ANY (ARRAY['cover'::text, 'original'::text, 'group_release'::text])))",
+      "mode": "check",
+      "expression": "((song_type IN ('cover', 'original', 'group_release')))",
+      "complex": false
+    },
+    "public.stream.stream_hidden_reason_check": {
+      "source": "CHECK (((hidden_reason IS NULL) OR (hidden_reason = ANY (ARRAY['youtube_no_show'::text, 'twitch_schedule_placeholder'::text, 'upstream_gone'::text, 'manual_unhide'::text]))))",
+      "mode": "check",
+      "expression": "(((hidden_reason IS NULL) OR (hidden_reason IN ('youtube_no_show', 'twitch_schedule_placeholder', 'upstream_gone', 'manual_unhide'))))",
+      "complex": false
+    },
+    "public.stream.stream_hidden_reason_state_check": {
+      "source": "CHECK (((hidden_reason IS NULL) OR ((hidden_reason = 'manual_unhide'::text) = (is_hidden = false))))",
+      "mode": "check",
+      "expression": "(((hidden_reason IS NULL) OR ((hidden_reason = 'manual_unhide') = (is_hidden = false))))",
+      "complex": false
+    },
+    "public.stream.stream_youtube_evidence_check": {
+      "source": "CHECK (((youtube_evidence >= 0) AND (youtube_evidence <= 2)))",
+      "mode": "check",
+      "expression": "(((youtube_evidence >= 0) AND (youtube_evidence <= 2)))",
+      "complex": false
+    },
+    "public.stream_classification.stream_classification_confidence_check": {
+      "source": "CHECK (((confidence >= (0)::double precision) AND (confidence <= (1)::double precision)))",
+      "mode": "check",
+      "expression": "(((confidence >= (0)) AND (confidence <= (1))))",
+      "complex": false
+    },
+    "public.stream_collaborator.stream_collaborator_confidence_check": {
+      "source": "CHECK (((confidence >= (0)::double precision) AND (confidence <= (1)::double precision)))",
+      "mode": "check",
+      "expression": "(((confidence >= (0)) AND (confidence <= (1))))",
+      "complex": false
+    },
+    "public.stream_collaborator.stream_collaborator_match_score_check": {
+      "source": "CHECK (((match_score IS NULL) OR ((match_score >= (0)::double precision) AND (match_score <= (1)::double precision))))",
+      "mode": "check",
+      "expression": "(((match_score IS NULL) OR ((match_score >= (0)) AND (match_score <= (1)))))",
+      "complex": false
+    },
+    "public.stream_collaborator.stream_collaborator_source_check": {
+      "source": "CHECK (((source IS NULL) OR (source = ANY (ARRAY['llm'::text, 'regex'::text, 'reverse_mention'::text, 'manual:grok-review'::text]))))",
+      "mode": "check",
+      "expression": "(((source IS NULL) OR (source IN ('llm', 'regex', 'reverse_mention', 'manual:grok-review'))))",
+      "complex": false
+    },
+    "public.stream_collaborator.stream_collaborator_xor_check": {
+      "source": "CHECK ((NOT ((matched_channel_id IS NOT NULL) AND (external_streamer_id IS NOT NULL))))",
+      "mode": "check",
+      "expression": "((NOT ((matched_channel_id IS NOT NULL) AND (external_streamer_id IS NOT NULL))))",
+      "complex": false
+    },
+    "public.stream_event.stream_event_detection_method_check": {
+      "source": "CHECK ((detection_method = ANY (ARRAY['hashtag'::text, 'collab_overlap'::text, 'bracket'::text])))",
+      "mode": "check",
+      "expression": "((detection_method IN ('hashtag', 'collab_overlap', 'bracket')))",
+      "complex": false
+    },
+    "public.stream_note.stream_note_body_length_check": {
+      "source": "CHECK ((length(body) <= 2000))",
+      "mode": "check",
+      "expression": "((length(body) <= 2000))",
+      "complex": false
+    },
+    "public.stream_note.stream_note_body_not_empty_check": {
+      "source": "CHECK ((length(TRIM(BOTH FROM body)) > 0))",
+      "mode": "check",
+      "expression": "((length(trim(body)) > 0))",
+      "complex": false
+    },
+    "public.stream_note.stream_note_position_nonneg_check": {
+      "source": "CHECK (((position_seconds IS NULL) OR (position_seconds >= 0)))",
+      "mode": "check",
+      "expression": "(((position_seconds IS NULL) OR (position_seconds >= 0)))",
+      "complex": false
+    },
+    "public.stream_viewer_rollup.stream_viewer_rollup_bucket_start_check": {
+      "source": "CHECK ((((EXTRACT(epoch FROM bucket_start))::bigint % (300)::bigint) = 0))",
+      "mode": "check",
+      "expression": "CAST(round(unixepoch(substr(bucket_start,1,19)||'Z') + CAST(substr(bucket_start,21,6) AS REAL)/1000000.0) AS INTEGER) % 300 = 0",
+      "complex": true
+    },
+    "public.stream_viewer_rollup.stream_viewer_rollup_check": {
+      "source": "CHECK (((first_at >= bucket_start) AND (last_at < (bucket_start + '00:05:00'::interval)) AND (first_at <= last_at)))",
+      "mode": "check",
+      "expression": "first_at >= bucket_start AND last_at < (strftime('%Y-%m-%dT%H:%M:%S',substr(bucket_start,1,19)||'Z','+5 minutes') || substr(bucket_start,20)) AND first_at <= last_at",
+      "complex": true
+    },
+    "public.stream_viewer_rollup.stream_viewer_rollup_check1": {
+      "source": "CHECK ((((min_at >= first_at) AND (min_at <= last_at)) AND ((max_at >= first_at) AND (max_at <= last_at))))",
+      "mode": "check",
+      "expression": "((((min_at >= first_at) AND (min_at <= last_at)) AND ((max_at >= first_at) AND (max_at <= last_at))))",
+      "complex": false
+    },
+    "public.stream_viewer_rollup.stream_viewer_rollup_check2": {
+      "source": "CHECK (((min_viewers >= 0) AND (max_viewers >= min_viewers) AND ((first_viewers >= min_viewers) AND (first_viewers <= max_viewers)) AND ((last_viewers >= min_viewers) AND (last_viewers <= max_viewers))))",
+      "mode": "check",
+      "expression": "(((min_viewers >= 0) AND (max_viewers >= min_viewers) AND ((first_viewers >= min_viewers) AND (first_viewers <= max_viewers)) AND ((last_viewers >= min_viewers) AND (last_viewers <= max_viewers))))",
+      "complex": false
+    },
+    "public.stream_viewer_rollup.stream_viewer_rollup_check3": {
+      "source": "CHECK (((viewer_sum >= ((min_viewers)::bigint * sample_count)) AND (viewer_sum <= ((max_viewers)::bigint * sample_count))))",
+      "mode": "check",
+      "expression": "(((viewer_sum >= ((min_viewers) * sample_count)) AND (viewer_sum <= ((max_viewers) * sample_count))))",
+      "complex": false
+    },
+    "public.stream_viewer_rollup.stream_viewer_rollup_sample_count_check": {
+      "source": "CHECK ((sample_count >= 4))",
+      "mode": "check",
+      "expression": "((sample_count >= 4))",
+      "complex": false
+    },
+    "public.stream_viewer_rollup.stream_viewer_rollup_viewer_sum_check": {
+      "source": "CHECK ((viewer_sum >= 0))",
+      "mode": "check",
+      "expression": "((viewer_sum >= 0))",
+      "complex": false
+    },
+    "public.stream_viewer_snapshot.stream_viewer_snapshot_viewers_nonneg_check": {
+      "source": "CHECK ((viewers >= 0))",
+      "mode": "check",
+      "expression": "((viewers >= 0))",
+      "complex": false
+    },
+    "public.stream_watch_progress.stream_watch_progress_duration_positive_check": {
+      "source": "CHECK (((duration_seconds IS NULL) OR (duration_seconds > 0)))",
+      "mode": "check",
+      "expression": "(((duration_seconds IS NULL) OR (duration_seconds > 0)))",
+      "complex": false
+    },
+    "public.stream_watch_progress.stream_watch_progress_max_position_nonneg_check": {
+      "source": "CHECK (((max_position_seconds IS NULL) OR (max_position_seconds >= 0)))",
+      "mode": "check",
+      "expression": "(((max_position_seconds IS NULL) OR (max_position_seconds >= 0)))",
+      "complex": false
+    },
+    "public.stream_watch_progress.stream_watch_progress_position_nonneg_check": {
+      "source": "CHECK (((position_seconds IS NULL) OR (position_seconds >= 0)))",
+      "mode": "check",
+      "expression": "(((position_seconds IS NULL) OR (position_seconds >= 0)))",
+      "complex": false
+    },
+    "public.subtitle_cue_feedback.subtitle_cue_feedback_platform_check": {
+      "source": "CHECK ((platform = ANY (ARRAY['youtube'::text, 'twitch'::text])))",
+      "mode": "check",
+      "expression": "((platform IN ('youtube', 'twitch')))",
+      "complex": false
+    },
+    "public.subtitle_cue_feedback.subtitle_cue_feedback_reason_check": {
+      "source": "CHECK ((reason = ANY (ARRAY['transcription'::text, 'translation'::text, 'name_or_term'::text, 'missing_or_extra'::text, 'timing'::text])))",
+      "mode": "check",
+      "expression": "((reason IN ('transcription', 'translation', 'name_or_term', 'missing_or_extra', 'timing')))",
+      "complex": false
+    },
+    "public.subtitle_cue_feedback.subtitle_cue_feedback_time_check": {
+      "source": "CHECK (((cue_start_ms >= 0) AND (cue_end_ms > cue_start_ms)))",
+      "mode": "check",
+      "expression": "(((cue_start_ms >= 0) AND (cue_end_ms > cue_start_ms)))",
+      "complex": false
+    },
+    "public.subtitle_feedback_download_budget.subtitle_feedback_download_budget_bytes_check": {
+      "source": "CHECK (((bytes >= 0) AND (bytes <= 8388608)))",
+      "mode": "check",
+      "expression": "(((bytes >= 0) AND (bytes <= 8388608)))",
+      "complex": false
+    },
+    "public.subtitle_feedback_download_budget.subtitle_feedback_download_budget_singleton_check": {
+      "source": "CHECK (singleton)",
+      "mode": "check",
+      "expression": "(singleton)",
+      "complex": false
+    },
+    "public.subtitle_job_status.subtitle_job_status_pct_check": {
+      "source": "CHECK (((pct IS NULL) OR ((pct >= 0) AND (pct <= 100))))",
+      "mode": "check",
+      "expression": "(((pct IS NULL) OR ((pct >= 0) AND (pct <= 100))))",
+      "complex": false
+    },
+    "public.subtitle_job_status.subtitle_job_status_stage_check": {
+      "source": "CHECK ((stage = ANY (ARRAY['queued'::text, 'downloading'::text, 'asr'::text, 'translating'::text])))",
+      "mode": "check",
+      "expression": "((stage IN ('queued', 'downloading', 'asr', 'translating')))",
+      "complex": false
+    },
+    "public.subtitle_track.subtitle_track_payload_check": {
+      "source": "CHECK ((((cues IS NOT NULL) OR (payload_key IS NOT NULL)) AND (((payload_key IS NULL) AND (payload_sha256 IS NULL) AND (payload_bytes IS NULL) AND (cue_count IS NULL)) OR ((payload_key IS NOT NULL) AND (payload_sha256 IS NOT NULL) AND (payload_bytes IS NOT NULL) AND (cue_count IS NOT NULL) AND (payload_sha256 ~ '^[a-f0-9]{64}$'::text) AND (payload_key = (('v1/'::text || payload_sha256) || '.json'::text)) AND ((payload_bytes >= 2) AND (payload_bytes <= 8388608)) AND ((cue_count >= 1) AND (cue_count <= 50000))))))",
+      "mode": "check",
+      "expression": "((((cues IS NOT NULL) OR (payload_key IS NOT NULL)) AND (((payload_key IS NULL) AND (payload_sha256 IS NULL) AND (payload_bytes IS NULL) AND (cue_count IS NULL)) OR ((payload_key IS NOT NULL) AND (payload_sha256 IS NOT NULL) AND (payload_bytes IS NOT NULL) AND (cue_count IS NOT NULL) AND (length(payload_sha256)=64 AND payload_sha256 NOT GLOB '*[^a-f0-9]*') AND (payload_key = (('v1/' || payload_sha256) || '.json')) AND ((payload_bytes >= 2) AND (payload_bytes <= 8388608)) AND ((cue_count >= 1) AND (cue_count <= 50000))))))",
+      "complex": false
+    },
+    "public.subtitle_track_revision.subtitle_track_revision_payload_check": {
+      "source": "CHECK ((((cues IS NOT NULL) OR (payload_key IS NOT NULL)) AND (((payload_key IS NULL) AND (payload_sha256 IS NULL) AND (payload_bytes IS NULL) AND (cue_count IS NULL)) OR ((payload_key IS NOT NULL) AND (payload_sha256 IS NOT NULL) AND (payload_bytes IS NOT NULL) AND (cue_count IS NOT NULL) AND (payload_sha256 ~ '^[a-f0-9]{64}$'::text) AND (payload_key = (('v1/'::text || payload_sha256) || '.json'::text)) AND ((payload_bytes >= 2) AND (payload_bytes <= 8388608)) AND ((cue_count >= 1) AND (cue_count <= 50000))))))",
+      "mode": "check",
+      "expression": "((((cues IS NOT NULL) OR (payload_key IS NOT NULL)) AND (((payload_key IS NULL) AND (payload_sha256 IS NULL) AND (payload_bytes IS NULL) AND (cue_count IS NULL)) OR ((payload_key IS NOT NULL) AND (payload_sha256 IS NOT NULL) AND (payload_bytes IS NOT NULL) AND (cue_count IS NOT NULL) AND (length(payload_sha256)=64 AND payload_sha256 NOT GLOB '*[^a-f0-9]*') AND (payload_key = (('v1/' || payload_sha256) || '.json')) AND ((payload_bytes >= 2) AND (payload_bytes <= 8388608)) AND ((cue_count >= 1) AND (cue_count <= 50000))))))",
+      "complex": false
+    },
+    "public.subtitle_transcript.subtitle_transcript_audio_duration_ms_check": {
+      "source": "CHECK (((audio_duration_ms >= 1) AND (audio_duration_ms <= 86400000)))",
+      "mode": "check",
+      "expression": "(((audio_duration_ms >= 1) AND (audio_duration_ms <= 86400000)))",
+      "complex": false
+    },
+    "public.subtitle_transcript.subtitle_transcript_cue_count_check": {
+      "source": "CHECK (((cue_count >= 1) AND (cue_count <= 50000)))",
+      "mode": "check",
+      "expression": "(((cue_count >= 1) AND (cue_count <= 50000)))",
+      "complex": false
+    },
+    "public.subtitle_transcript.subtitle_transcript_document_check": {
+      "source": "CHECK (((jsonb_typeof(document) = 'object'::text) AND (document ? 'events'::text) AND (jsonb_typeof((document -> 'events'::text)) = 'array'::text) AND (jsonb_array_length((document -> 'events'::text)) = cue_count) AND (octet_length((document)::text) <= 8388608)))",
+      "mode": "check",
+      "expression": "json_type(document)='object' AND json_type(document,'$.events') IS NOT NULL AND json_type(document,'$.events')='array' AND json_array_length(document,'$.events')=cue_count AND length(CAST(document AS BLOB))<=8388608",
+      "complex": true
+    },
+    "public.subtitle_transcript.subtitle_transcript_platform_check": {
+      "source": "CHECK ((platform = 'youtube'::text))",
+      "mode": "check",
+      "expression": "((platform = 'youtube'))",
+      "complex": false
+    },
+    "public.subtitle_transcript.subtitle_transcript_platform_video_id_check": {
+      "source": "CHECK ((platform_video_id ~ '^[A-Za-z0-9_-]{11}$'::text))",
+      "mode": "check",
+      "expression": "((length(platform_video_id)=11 AND platform_video_id NOT GLOB '*[^A-Za-z0-9_-]*'))",
+      "complex": false
+    },
+    "public.subtitle_transcript.subtitle_transcript_source_bytes_check": {
+      "source": "CHECK (((source_bytes >= 1) AND (source_bytes <= 8388608)))",
+      "mode": "check",
+      "expression": "(((source_bytes >= 1) AND (source_bytes <= 8388608)))",
+      "complex": false
+    },
+    "public.subtitle_transcript.subtitle_transcript_source_file_sha256_check": {
+      "source": "CHECK ((source_file_sha256 ~ '^[0-9a-f]{64}$'::text))",
+      "mode": "check",
+      "expression": "((length(source_file_sha256)=64 AND source_file_sha256 NOT GLOB '*[^a-f0-9]*'))",
+      "complex": false
+    },
+    "public.subtitle_transcript.subtitle_transcript_source_lang_check": {
+      "source": "CHECK ((source_lang = 'ja'::text))",
+      "mode": "check",
+      "expression": "((source_lang = 'ja'))",
+      "complex": false
+    },
+    "public.user_feedback.user_feedback_body_length_check": {
+      "source": "CHECK ((length(body) <= 2000))",
+      "mode": "check",
+      "expression": "((length(body) <= 2000))",
+      "complex": false
+    },
+    "public.user_feedback.user_feedback_body_not_empty_check": {
+      "source": "CHECK ((length(TRIM(BOTH FROM body)) > 0))",
+      "mode": "check",
+      "expression": "((length(trim(body)) > 0))",
+      "complex": false
+    },
+    "public.user_feedback.user_feedback_category_check": {
+      "source": "CHECK ((category = ANY (ARRAY['bug'::text, 'idea'::text, 'other'::text])))",
+      "mode": "check",
+      "expression": "((category IN ('bug', 'idea', 'other')))",
+      "complex": false
+    },
+    "public.user_feedback.user_feedback_ip_hash_length_check": {
+      "source": "CHECK (((ip_hash IS NULL) OR (length(ip_hash) <= 64)))",
+      "mode": "check",
+      "expression": "(((ip_hash IS NULL) OR (length(ip_hash) <= 64)))",
+      "complex": false
+    },
+    "public.user_feedback.user_feedback_page_path_length_check": {
+      "source": "CHECK (((page_path IS NULL) OR (length(page_path) <= 512)))",
+      "mode": "check",
+      "expression": "(((page_path IS NULL) OR (length(page_path) <= 512)))",
+      "complex": false
+    },
+    "public.user_feedback.user_feedback_sender_check": {
+      "source": "CHECK (((user_id IS NOT NULL) OR (ip_hash IS NOT NULL)))",
+      "mode": "check",
+      "expression": "(((user_id IS NOT NULL) OR (ip_hash IS NOT NULL)))",
+      "complex": false
+    },
+    "public.user_feedback.user_feedback_user_agent_length_check": {
+      "source": "CHECK (((user_agent IS NULL) OR (length(user_agent) <= 256)))",
+      "mode": "check",
+      "expression": "(((user_agent IS NULL) OR (length(user_agent) <= 256)))",
+      "complex": false
+    },
+    "public.user_music_preference.user_music_preference_resume_position_check": {
+      "source": "CHECK (((resume_position_seconds >= 0) AND (resume_position_seconds <= 43200)))",
+      "mode": "check",
+      "expression": "(((resume_position_seconds >= 0) AND (resume_position_seconds <= 43200)))",
+      "complex": false
+    },
+    "public.user_music_preference.user_music_preference_volume_check": {
+      "source": "CHECK (((volume >= 0) AND (volume <= 100)))",
+      "mode": "check",
+      "expression": "(((volume >= 0) AND (volume <= 100)))",
+      "complex": false
+    },
+    "public.user_playlist.user_playlist_import_source_check": {
+      "source": "CHECK ((import_source = ANY (ARRAY['manual'::text, 'tsubaki_share'::text, 'json'::text, 'youtube'::text])))",
+      "mode": "check",
+      "expression": "((import_source IN ('manual', 'tsubaki_share', 'json', 'youtube')))",
+      "complex": false
+    },
+    "public.user_playlist.user_playlist_name_not_empty_check": {
+      "source": "CHECK ((length(TRIM(BOTH FROM name)) > 0))",
+      "mode": "check",
+      "expression": "((length(trim(name)) > 0))",
+      "complex": false
+    },
+    "public.user_playlist.user_playlist_repeat_mode_check": {
+      "source": "CHECK ((repeat_mode = ANY (ARRAY['off'::text, 'all'::text, 'one'::text])))",
+      "mode": "check",
+      "expression": "((repeat_mode IN ('off', 'all', 'one')))",
+      "complex": false
+    },
+    "public.user_playlist.user_playlist_type_check": {
+      "source": "CHECK ((playlist_type = ANY (ARRAY['stream'::text, 'music'::text, 'clip'::text])))",
+      "mode": "check",
+      "expression": "((playlist_type IN ('stream', 'music', 'clip')))",
+      "complex": false
+    },
+    "public.user_playlist.user_playlist_visibility_check": {
+      "source": "CHECK ((visibility = ANY (ARRAY['private'::text, 'unlisted'::text])))",
+      "mode": "check",
+      "expression": "((visibility IN ('private', 'unlisted')))",
+      "complex": false
+    },
+    "public.user_playlist_item.user_playlist_item_target_check": {
+      "source": "CHECK ((((((stream_id IS NOT NULL))::integer + ((performance_id IS NOT NULL))::integer) + ((clip_video_id IS NOT NULL))::integer) = 1))",
+      "mode": "check",
+      "expression": "((((((stream_id IS NOT NULL)) + ((performance_id IS NOT NULL))) + ((clip_video_id IS NOT NULL))) = 1))",
+      "complex": false
+    },
+    "public.user_profile.user_profile_ui_language_check": {
+      "source": "CHECK ((ui_language = ANY (ARRAY['zh-Hant'::text, 'zh-Hans'::text, 'en'::text, 'ja'::text])))",
+      "mode": "check",
+      "expression": "((ui_language IN ('zh-Hant', 'zh-Hans', 'en', 'ja')))",
+      "complex": false
+    },
+    "public.viewer_retention_state.viewer_retention_state_singleton_check": {
+      "source": "CHECK (singleton)",
+      "mode": "check",
+      "expression": "(singleton)",
+      "complex": false
+    },
+    "public.watch_youtube_status_budget.watch_youtube_status_budget_id_check": {
+      "source": "CHECK (id)",
+      "mode": "check",
+      "expression": "(id)",
+      "complex": false
+    },
+    "public.watch_youtube_status_budget.watch_youtube_status_budget_units_reserved_check": {
+      "source": "CHECK (((units_reserved >= 0) AND (units_reserved <= 1500)))",
+      "mode": "check",
+      "expression": "(((units_reserved >= 0) AND (units_reserved <= 1500)))",
+      "complex": false
+    },
+    "public.websub_subscription.websub_subscription_callback_kind_check": {
+      "source": "CHECK ((callback_kind = ANY (ARRAY['youtube'::text, 'clips'::text])))",
+      "mode": "check",
+      "expression": "((callback_kind IN ('youtube', 'clips')))",
+      "complex": false
+    },
+    "public.youtube_admission_day.youtube_admission_day_ordinary_check": {
+      "source": "CHECK (((ordinary >= 0) AND (ordinary <= 50980)))",
+      "mode": "check",
+      "expression": "(((ordinary >= 0) AND (ordinary <= 50980)))",
+      "complex": false
+    },
+    "public.youtube_admission_day.youtube_admission_day_search_check": {
+      "source": "CHECK (((search >= 0) AND (search <= 100)))",
+      "mode": "check",
+      "expression": "(((search >= 0) AND (search <= 100)))",
+      "complex": false
+    },
+    "public.youtube_admission_day.youtube_admission_day_status_check": {
+      "source": "CHECK (((status >= 0) AND (status <= 6020)))",
+      "mode": "check",
+      "expression": "(((status >= 0) AND (status <= 6020)))",
+      "complex": false
+    },
+    "public.youtube_comments_budget.youtube_comments_budget_id_check": {
+      "source": "CHECK (id)",
+      "mode": "check",
+      "expression": "(id)",
+      "complex": false
+    },
+    "public.youtube_comments_budget.youtube_comments_budget_units_reserved_check": {
+      "source": "CHECK (((units_reserved >= 0) AND (units_reserved <= 300)))",
+      "mode": "check",
+      "expression": "(((units_reserved >= 0) AND (units_reserved <= 300)))",
+      "complex": false
+    },
+    "public.youtube_live_refresh_budget.youtube_live_refresh_budget_id_check": {
+      "source": "CHECK (id)",
+      "mode": "check",
+      "expression": "(id)",
+      "complex": false
+    },
+    "public.youtube_live_refresh_budget.youtube_live_refresh_budget_units_reserved_check": {
+      "source": "CHECK (((units_reserved >= 0) AND (units_reserved <= 5000)))",
+      "mode": "check",
+      "expression": "(((units_reserved >= 0) AND (units_reserved <= 5000)))",
+      "complex": false
+    },
+    "public.youtube_status_control.youtube_status_control_check": {
+      "source": "CHECK (((mode = 'legacy'::text) OR (strict_since IS NOT NULL)))",
+      "mode": "check",
+      "expression": "(((mode = 'legacy') OR (strict_since IS NOT NULL)))",
+      "complex": false
+    },
+    "public.youtube_status_control.youtube_status_control_id_check": {
+      "source": "CHECK (id)",
+      "mode": "check",
+      "expression": "(id)",
+      "complex": false
+    },
+    "public.youtube_status_control.youtube_status_control_mode_check": {
+      "source": "CHECK ((mode = ANY (ARRAY['legacy'::text, 'fast'::text, 'fallback'::text, 'maintenance'::text])))",
+      "mode": "check",
+      "expression": "((mode IN ('legacy', 'fast', 'fallback', 'maintenance')))",
+      "complex": false
+    },
+    "public.youtube_status_frame.youtube_status_frame_id_check": {
+      "source": "CHECK (id)",
+      "mode": "check",
+      "expression": "(id)",
+      "complex": false
+    },
+    "public.external_refresh_viewer_budget.external_refresh_viewer_budget_units_reserved_check": {
+      "source": "CHECK (((units_reserved >= 0) AND (units_reserved <=\nCASE\n    WHEN (platform = 'youtube'::text) THEN 500\n    ELSE 256\nEND)))",
+      "mode": "check",
+      "expression": "(((units_reserved >= 0) AND (units_reserved <=\nCASE\n    WHEN (platform = 'youtube') THEN 500\n    ELSE 256\nEND)))",
+      "complex": false
+    },
+    "public.external_twitch_archive_budget.external_twitch_archive_budget_id_check": {
+      "source": "CHECK (id)",
+      "mode": "check",
+      "expression": "(id)",
+      "complex": false
+    },
+    "public.external_twitch_archive_budget.external_twitch_archive_budget_units_reserved_check": {
+      "source": "CHECK (((units_reserved >= 0) AND (units_reserved <= 512)))",
+      "mode": "check",
+      "expression": "(((units_reserved >= 0) AND (units_reserved <= 512)))",
+      "complex": false
+    },
+    "public.youtube_admission_day.youtube_admission_day_check": {
+      "source": "CHECK ((((comments >= 0) AND (comments <= 300)) AND (comments <= ordinary)))",
+      "mode": "check",
+      "expression": "comments BETWEEN 0 AND 300 AND comments<=ordinary",
+      "complex": false
+    },
+    "public.release_note.release_note_items_array_check": {
+      "source": "CHECK ((jsonb_typeof(items) = 'array'::text))",
+      "mode": "check",
+      "expression": "json_type(items)='array'",
+      "complex": true
+    },
+    "public.release_note.release_note_items_size_check": {
+      "source": "CHECK ((pg_column_size(items) <= 65536))",
+      "mode": "jsonb-storage-boundary",
+      "complex": true
+    },
+    "public.release_note.release_note_published_at_check": {
+      "source": "CHECK (((status = 'draft'::text) OR (published_at IS NOT NULL)))",
+      "mode": "check",
+      "expression": "status='draft' OR published_at IS NOT NULL",
+      "complex": false
+    },
+    "public.release_note.release_note_status_check": {
+      "source": "CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text])))",
+      "mode": "check",
+      "expression": "status IN ('draft','published')",
+      "complex": false
+    },
+    "public.cr_cup_prediction_network.cr_cup_prediction_network_admitted_check": {
+      "source": "CHECK ((admitted >= 1))",
+      "mode": "check",
+      "expression": "admitted >= 1",
+      "complex": false
+    },
+    "public.cr_cup_prediction_network.cr_cup_prediction_network_network_check": {
+      "source": "CHECK ((network ~ '^[A-Za-z0-9_-]{22,64}$'::text))",
+      "mode": "check",
+      "expression": "length(network) BETWEEN 22 AND 64 AND network NOT GLOB '*[^A-Za-z0-9_-]*'",
+      "complex": false
+    },
+    "public.cr_cup_prediction_poll.cr_cup_prediction_poll_check": {
+      "source": "CHECK ((locks_at > opens_at))",
+      "mode": "check",
+      "expression": "locks_at > opens_at",
+      "complex": false
+    },
+    "public.cr_cup_prediction_poll.cr_cup_prediction_poll_check1": {
+      "source": "CHECK (((admitted >= 0) AND (admitted <=\nCASE\n    WHEN (scope = 'production'::text) THEN 2000\n    ELSE 100\nEND)))",
+      "mode": "check",
+      "expression": "admitted >= 0 AND admitted <= CASE WHEN scope='production' THEN 2000 ELSE 100 END",
+      "complex": false
+    },
+    "public.cr_cup_prediction_poll.cr_cup_prediction_poll_network_daily_cap_check": {
+      "source": "CHECK (((network_daily_cap >= 1) AND (network_daily_cap <= 1000)))",
+      "mode": "check",
+      "expression": "network_daily_cap >= 1 AND network_daily_cap <= 1000",
+      "complex": false
+    },
+    "public.cr_cup_prediction_poll.cr_cup_prediction_poll_scope_check": {
+      "source": "CHECK ((scope = ANY (ARRAY['production'::text, 'preview'::text])))",
+      "mode": "check",
+      "expression": "scope IN ('production','preview')",
+      "complex": false
+    },
+    "public.cr_cup_prediction_vote.cr_cup_prediction_vote_saves_check": {
+      "source": "CHECK (((saves >= 1) AND (saves <= 10)))",
+      "mode": "check",
+      "expression": "saves >= 1 AND saves <= 10",
+      "complex": false
+    },
+    "public.cr_cup_prediction_vote.cr_cup_prediction_vote_team_check": {
+      "source": "CHECK (((team >= 1) AND (team <= 20)))",
+      "mode": "check",
+      "expression": "team >= 1 AND team <= 20",
+      "complex": false
+    }
+  },
+  "defaults": {
+    "''::text": "''",
+    "'-1'::integer": "'-1'",
+    "'[]'::jsonb": "'[]'",
+    "'active'::text": "'active'",
+    "'all'::text": "'all'",
+    "'checking'::text": "'checking'",
+    "'dark'::text": "'dark'",
+    "'disabled'::text": "'disabled'",
+    "'dispatched'::text": "'dispatched'",
+    "'legacy'::text": "'legacy'",
+    "'manual'::text": "'manual'",
+    "'pending'::review_status": "'pending'",
+    "'private'::text": "'private'",
+    "'scheduled'::stream_status": "'scheduled'",
+    "'unresolved'::text": "'unresolved'",
+    "'visible'::text": "'visible'",
+    "'vocalist'::text": "'vocalist'",
+    "'youtube'::platform": "'youtube'",
+    "'zh-Hant'::text": "'zh-Hant'",
+    "'{}'::jsonb": "'{}'",
+    "'{}'::uuid[]": "'[]'",
+    "((now() AT TIME ZONE 'UTC'::text))::date": "(strftime('%Y-%m-%d','now'))",
+    "(now() + '00:01:30'::interval)": "(strftime('%Y-%m-%dT%H:%M:%f','now','+90 seconds') || '000Z')",
+    "(now() + '00:30:00'::interval)": "(strftime('%Y-%m-%dT%H:%M:%f','now','+30 minutes') || '000Z')",
+    "0": "0",
+    "24": "24",
+    "300": "300",
+    "60": "60",
+    "ARRAY[]::text[]": "'[]'",
+    "CURRENT_DATE": "(strftime('%Y-%m-%d','now'))",
+    "clock_timestamp()": "(strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z')",
+    "false": "0",
+    "gen_random_uuid()": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-' || substr('89ab',(random() & 3)+1,1) || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6))))",
+    "now()": "(strftime('%Y-%m-%dT%H:%M:%f','now') || '000Z')",
+    "true": "1",
+    "'draft'::text": "'draft'",
+    "1": "1",
+    "10": "10"
+  },
+  "indexes": {
+    "cursor_review.batches.batches_pkey": {
+      "source": "CREATE UNIQUE INDEX batches_pkey ON cursor_review.batches USING btree (id)",
+      "mode": "primary-key"
+    },
+    "cursor_review.batches.cursor_review_one_active_group_idx": {
+      "source": "CREATE UNIQUE INDEX cursor_review_one_active_group_idx ON cursor_review.batches USING btree (group_id) WHERE (state = ANY (ARRAY['dispatched'::text, 'running'::text]))",
+      "mode": "index",
+      "expression": "group_id",
+      "predicate": "(state IN ('dispatched', 'running'))"
+    },
+    "cursor_review.config.config_pkey": {
+      "source": "CREATE UNIQUE INDEX config_pkey ON cursor_review.config USING btree (id)",
+      "mode": "primary-key"
+    },
+    "cursor_review.groups.cursor_review_group_key_idx": {
+      "source": "CREATE INDEX cursor_review_group_key_idx ON cursor_review.groups USING btree (group_key, anchor_at)",
+      "mode": "index",
+      "expression": "group_key,anchor_at",
+      "predicate": null
+    },
+    "cursor_review.groups.cursor_review_group_pending_idx": {
+      "source": "CREATE INDEX cursor_review_group_pending_idx ON cursor_review.groups USING btree (ready_at) WHERE ((blocked IS NULL) AND (NOT (live_ids <@ covered_ids)))",
+      "mode": "index",
+      "expression": "ready_at",
+      "predicate": "blocked IS NULL",
+      "note": "Nonunique index retains the blocked predicate; JSON subset filtering stays in the bounded query. Covered groups may occupy additional index entries; validate read/write cost before activation."
+    },
+    "cursor_review.groups.cursor_review_group_stream_idx": {
+      "source": "CREATE INDEX cursor_review_group_stream_idx ON cursor_review.groups USING gin (stream_ids)",
+      "mode": "pending",
+      "reason": "search-index"
+    },
+    "cursor_review.groups.groups_pkey": {
+      "source": "CREATE UNIQUE INDEX groups_pkey ON cursor_review.groups USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.category_art.category_art_pkey": {
+      "source": "CREATE UNIQUE INDEX category_art_pkey ON public.category_art USING btree (game_key)",
+      "mode": "primary-key"
+    },
+    "public.channel.channel_display_name_trgm_idx": {
+      "source": "CREATE INDEX channel_display_name_trgm_idx ON public.channel USING gin (display_name gin_trgm_ops)",
+      "mode": "pending",
+      "reason": "search-index"
+    },
+    "public.channel.channel_pkey": {
+      "source": "CREATE UNIQUE INDEX channel_pkey ON public.channel USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.channel.channel_review_status_idx": {
+      "source": "CREATE INDEX channel_review_status_idx ON public.channel USING btree (review_status)",
+      "mode": "index",
+      "expression": "review_status",
+      "predicate": null
+    },
+    "public.channel.channel_slug_idx": {
+      "source": "CREATE INDEX channel_slug_idx ON public.channel USING btree (slug)",
+      "mode": "index",
+      "expression": "slug",
+      "predicate": null
+    },
+    "public.channel.channel_slug_trgm_idx": {
+      "source": "CREATE INDEX channel_slug_trgm_idx ON public.channel USING gin (slug gin_trgm_ops)",
+      "mode": "pending",
+      "reason": "search-index"
+    },
+    "public.channel.channel_slug_unique": {
+      "source": "CREATE UNIQUE INDEX channel_slug_unique ON public.channel USING btree (slug)",
+      "mode": "unique-constraint"
+    },
+    "public.channel_platform_link.channel_platform_link_channel_id_idx": {
+      "source": "CREATE INDEX channel_platform_link_channel_id_idx ON public.channel_platform_link USING btree (channel_id)",
+      "mode": "index",
+      "expression": "channel_id",
+      "predicate": null
+    },
+    "public.channel_platform_link.channel_platform_link_pkey": {
+      "source": "CREATE UNIQUE INDEX channel_platform_link_pkey ON public.channel_platform_link USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.channel_platform_link.channel_platform_link_polling_idx": {
+      "source": "CREATE INDEX channel_platform_link_polling_idx ON public.channel_platform_link USING btree (last_polled_at)",
+      "mode": "index",
+      "expression": "last_polled_at",
+      "predicate": null
+    },
+    "public.channel_platform_link.channel_platform_link_unique": {
+      "source": "CREATE UNIQUE INDEX channel_platform_link_unique ON public.channel_platform_link USING btree (platform, platform_channel_id)",
+      "mode": "index",
+      "expression": "platform,platform_channel_id",
+      "predicate": null
+    },
+    "public.channel_playlist.channel_playlist_channel_idx": {
+      "source": "CREATE INDEX channel_playlist_channel_idx ON public.channel_playlist USING btree (channel_id, refreshed_at DESC) WHERE (is_hidden = false)",
+      "mode": "index",
+      "expression": "channel_id,refreshed_at",
+      "predicate": "(is_hidden = false)"
+    },
+    "public.channel_playlist.channel_playlist_pkey": {
+      "source": "CREATE UNIQUE INDEX channel_playlist_pkey ON public.channel_playlist USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.channel_playlist.channel_playlist_platform_unique": {
+      "source": "CREATE UNIQUE INDEX channel_playlist_platform_unique ON public.channel_playlist USING btree (platform, platform_playlist_id)",
+      "mode": "index",
+      "expression": "platform,platform_playlist_id",
+      "predicate": null
+    },
+    "public.channel_playlist_item.channel_playlist_item_pkey": {
+      "source": "CREATE UNIQUE INDEX channel_playlist_item_pkey ON public.channel_playlist_item USING btree (playlist_id, \"position\")",
+      "mode": "primary-key"
+    },
+    "public.channel_playlist_item.channel_playlist_item_stream_idx": {
+      "source": "CREATE INDEX channel_playlist_item_stream_idx ON public.channel_playlist_item USING btree (stream_id) WHERE (stream_id IS NOT NULL)",
+      "mode": "index",
+      "expression": "stream_id",
+      "predicate": "(stream_id IS NOT NULL)"
+    },
+    "public.channel_playlist_item.channel_playlist_item_video_idx": {
+      "source": "CREATE INDEX channel_playlist_item_video_idx ON public.channel_playlist_item USING btree (platform_video_id)",
+      "mode": "index",
+      "expression": "platform_video_id",
+      "predicate": null
+    },
+    "public.chat_event.chat_event_author_channel_idx": {
+      "source": "CREATE INDEX chat_event_author_channel_idx ON public.chat_event USING btree (author_channel_uuid, ts_emitted DESC) WHERE (author_channel_uuid IS NOT NULL)",
+      "mode": "index",
+      "expression": "author_channel_uuid,ts_emitted",
+      "predicate": "(author_channel_uuid IS NOT NULL)"
+    },
+    "public.chat_event.chat_event_pkey": {
+      "source": "CREATE UNIQUE INDEX chat_event_pkey ON public.chat_event USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.chat_event.chat_event_roster_appearances_idx": {
+      "source": "CREATE INDEX chat_event_roster_appearances_idx ON public.chat_event USING btree (stream_id) WHERE (author_channel_uuid IS NOT NULL)",
+      "mode": "index",
+      "expression": "stream_id",
+      "predicate": "(author_channel_uuid IS NOT NULL)"
+    },
+    "public.chat_event.chat_event_stream_action_unique": {
+      "source": "CREATE UNIQUE INDEX chat_event_stream_action_unique ON public.chat_event USING btree (stream_id, action_id)",
+      "mode": "index",
+      "expression": "stream_id,action_id",
+      "predicate": null
+    },
+    "public.chat_event.chat_event_stream_ts_idx": {
+      "source": "CREATE INDEX chat_event_stream_ts_idx ON public.chat_event USING btree (stream_id, ts_emitted)",
+      "mode": "index",
+      "expression": "stream_id,ts_emitted",
+      "predicate": null
+    },
+    "public.chat_event.chat_event_stream_type_idx": {
+      "source": "CREATE INDEX chat_event_stream_type_idx ON public.chat_event USING btree (stream_id, event_type)",
+      "mode": "index",
+      "expression": "stream_id,event_type",
+      "predicate": null
+    },
+    "public.chat_ingest_state.chat_ingest_state_active_idx": {
+      "source": "CREATE INDEX chat_ingest_state_active_idx ON public.chat_ingest_state USING btree (updated_at DESC) WHERE (status = 'active'::text)",
+      "mode": "index",
+      "expression": "updated_at",
+      "predicate": "(status = 'active')"
+    },
+    "public.chat_ingest_state.chat_ingest_state_pkey": {
+      "source": "CREATE UNIQUE INDEX chat_ingest_state_pkey ON public.chat_ingest_state USING btree (stream_id)",
+      "mode": "primary-key"
+    },
+    "public.clip_channel.clip_channel_display_name_trgm_idx": {
+      "source": "CREATE INDEX clip_channel_display_name_trgm_idx ON public.clip_channel USING gin (display_name gin_trgm_ops)",
+      "mode": "pending",
+      "reason": "search-index"
+    },
+    "public.clip_channel.clip_channel_handle_unique": {
+      "source": "CREATE UNIQUE INDEX clip_channel_handle_unique ON public.clip_channel USING btree (platform, lower(platform_handle)) WHERE (platform_handle IS NOT NULL)",
+      "mode": "index",
+      "expression": "platform,lower(platform_handle)",
+      "predicate": "(platform_handle IS NOT NULL)",
+      "note": "SQLite lower() folds ASCII only; ICU source folds Unicode. All hosted handles are NULL (2026-10-01); see docs/d1-migration-attestations.md."
+    },
+    "public.clip_channel.clip_channel_pkey": {
+      "source": "CREATE UNIQUE INDEX clip_channel_pkey ON public.clip_channel USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.clip_channel.clip_channel_platform_id_unique": {
+      "source": "CREATE UNIQUE INDEX clip_channel_platform_id_unique ON public.clip_channel USING btree (platform, platform_channel_id)",
+      "mode": "index",
+      "expression": "platform,platform_channel_id",
+      "predicate": null
+    },
+    "public.clip_channel.clip_channel_poll_idx": {
+      "source": "CREATE INDEX clip_channel_poll_idx ON public.clip_channel USING btree (last_polled_at NULLS FIRST) WHERE (review_status = 'approved'::review_status)",
+      "mode": "index",
+      "expression": "last_polled_at",
+      "predicate": "(review_status = 'approved')"
+    },
+    "public.clip_channel.clip_channel_review_idx": {
+      "source": "CREATE INDEX clip_channel_review_idx ON public.clip_channel USING btree (review_status, created_at DESC)",
+      "mode": "index",
+      "expression": "review_status,created_at",
+      "predicate": null
+    },
+    "public.clip_channel.clip_channel_rss_sweep_idx": {
+      "source": "CREATE INDEX clip_channel_rss_sweep_idx ON public.clip_channel USING btree (last_rss_polled_at NULLS FIRST) WHERE (review_status = 'approved'::review_status)",
+      "mode": "index",
+      "expression": "last_rss_polled_at",
+      "predicate": "(review_status = 'approved')"
+    },
+    "public.clip_channel.clip_channel_websub_idx": {
+      "source": "CREATE INDEX clip_channel_websub_idx ON public.clip_channel USING btree (websub_expires_at NULLS FIRST) WHERE (review_status = 'approved'::review_status)",
+      "mode": "index",
+      "expression": "websub_expires_at",
+      "predicate": "(review_status = 'approved')"
+    },
+    "public.clip_rss_fallback_budget.clip_rss_fallback_budget_pkey": {
+      "source": "CREATE UNIQUE INDEX clip_rss_fallback_budget_pkey ON public.clip_rss_fallback_budget USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.clip_video.clip_video_channel_idx": {
+      "source": "CREATE INDEX clip_video_channel_idx ON public.clip_video USING btree (clip_channel_id, published_at DESC)",
+      "mode": "index",
+      "expression": "clip_channel_id,published_at",
+      "predicate": null
+    },
+    "public.clip_video.clip_video_feed_idx": {
+      "source": "CREATE INDEX clip_video_feed_idx ON public.clip_video USING btree (published_at DESC, id DESC) WHERE (status = 'visible'::text)",
+      "mode": "index",
+      "expression": "published_at,id",
+      "predicate": "(status = 'visible')"
+    },
+    "public.clip_video.clip_video_pkey": {
+      "source": "CREATE UNIQUE INDEX clip_video_pkey ON public.clip_video USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.clip_video.clip_video_platform_video_unique": {
+      "source": "CREATE UNIQUE INDEX clip_video_platform_video_unique ON public.clip_video USING btree (platform, platform_video_id)",
+      "mode": "index",
+      "expression": "platform,platform_video_id",
+      "predicate": null
+    },
+    "public.clip_video.clip_video_source_stream_idx": {
+      "source": "CREATE INDEX clip_video_source_stream_idx ON public.clip_video USING btree (source_stream_id, published_at DESC) WHERE ((status = 'visible'::text) AND (source_stream_id IS NOT NULL))",
+      "mode": "index",
+      "expression": "source_stream_id,published_at",
+      "predicate": "((status = 'visible') AND (source_stream_id IS NOT NULL))"
+    },
+    "public.clip_video.clip_video_title_trgm_idx": {
+      "source": "CREATE INDEX clip_video_title_trgm_idx ON public.clip_video USING gin (title gin_trgm_ops)",
+      "mode": "pending",
+      "reason": "search-index"
+    },
+    "public.clip_video.clip_video_unresolved_idx": {
+      "source": "CREATE INDEX clip_video_unresolved_idx ON public.clip_video USING btree (source_platform_video_id) WHERE ((source_stream_id IS NULL) AND (source_platform_video_id IS NOT NULL))",
+      "mode": "index",
+      "expression": "source_platform_video_id",
+      "predicate": "((source_stream_id IS NULL) AND (source_platform_video_id IS NOT NULL))"
+    },
+    "public.clip_video.clip_video_view_refresh_idx": {
+      "source": "CREATE INDEX clip_video_view_refresh_idx ON public.clip_video USING btree (view_count_updated_at NULLS FIRST, published_at DESC) WHERE (status = 'visible'::text)",
+      "mode": "index",
+      "expression": "view_count_updated_at,published_at",
+      "predicate": "(status = 'visible')"
+    },
+    "public.clip_video_talent.clip_video_talent_channel_idx": {
+      "source": "CREATE INDEX clip_video_talent_channel_idx ON public.clip_video_talent USING btree (channel_id, published_at DESC)",
+      "mode": "index",
+      "expression": "channel_id,published_at",
+      "predicate": null
+    },
+    "public.clip_video_talent.clip_video_talent_pkey": {
+      "source": "CREATE UNIQUE INDEX clip_video_talent_pkey ON public.clip_video_talent USING btree (clip_video_id, channel_id)",
+      "mode": "primary-key"
+    },
+    "public.external_live_control.external_live_control_pkey": {
+      "source": "CREATE UNIQUE INDEX external_live_control_pkey ON public.external_live_control USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.external_live_cup_account.external_live_cup_account_pkey": {
+      "source": "CREATE UNIQUE INDEX external_live_cup_account_pkey ON public.external_live_cup_account USING btree (external_streamer_id)",
+      "mode": "primary-key"
+    },
+    "public.external_live_cup_schedule.external_live_cup_schedule_pkey": {
+      "source": "CREATE UNIQUE INDEX external_live_cup_schedule_pkey ON public.external_live_cup_schedule USING btree (day)",
+      "mode": "primary-key"
+    },
+    "public.external_refresh_viewer_budget.external_refresh_viewer_budget_pkey": {
+      "source": "CREATE UNIQUE INDEX external_refresh_viewer_budget_pkey ON public.external_refresh_viewer_budget USING btree (platform)",
+      "mode": "primary-key"
+    },
+    "public.external_stream.external_stream_expires_idx": {
+      "source": "CREATE INDEX external_stream_expires_idx ON public.external_stream USING btree (expires_at)",
+      "mode": "index",
+      "expression": "expires_at",
+      "predicate": null
+    },
+    "public.external_stream.external_stream_pkey": {
+      "source": "CREATE UNIQUE INDEX external_stream_pkey ON public.external_stream USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.external_stream.external_stream_platform_video_unique": {
+      "source": "CREATE UNIQUE INDEX external_stream_platform_video_unique ON public.external_stream USING btree (platform, platform_video_id)",
+      "mode": "index",
+      "expression": "platform,platform_video_id",
+      "predicate": null
+    },
+    "public.external_stream.external_stream_status_idx": {
+      "source": "CREATE INDEX external_stream_status_idx ON public.external_stream USING btree (status, expires_at)",
+      "mode": "index",
+      "expression": "status,expires_at",
+      "predicate": null
+    },
+    "public.external_stream.external_stream_streamer_idx": {
+      "source": "CREATE INDEX external_stream_streamer_idx ON public.external_stream USING btree (external_streamer_id)",
+      "mode": "index",
+      "expression": "external_streamer_id",
+      "predicate": null
+    },
+    "public.external_streamer.external_streamer_channel_id_unique": {
+      "source": "CREATE UNIQUE INDEX external_streamer_channel_id_unique ON public.external_streamer USING btree (lower(platform_channel_id)) WHERE (platform_channel_id IS NOT NULL)",
+      "mode": "unicode-identity",
+      "enforcedBy": "app_external_identity_key and database-maintained pinned PostgreSQL scalar lower triggers"
+    },
+    "public.external_streamer.external_streamer_handle_unique": {
+      "source": "CREATE UNIQUE INDEX external_streamer_handle_unique ON public.external_streamer USING btree (lower(platform_handle)) WHERE (platform_handle IS NOT NULL)",
+      "mode": "unicode-identity",
+      "enforcedBy": "app_external_identity_key and database-maintained pinned PostgreSQL scalar lower triggers"
+    },
+    "public.external_streamer.external_streamer_pkey": {
+      "source": "CREATE UNIQUE INDEX external_streamer_pkey ON public.external_streamer USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.external_streamer.external_streamer_raw_name_unique": {
+      "source": "CREATE UNIQUE INDEX external_streamer_raw_name_unique ON public.external_streamer USING btree (lower(raw_name))",
+      "mode": "unicode-identity",
+      "enforcedBy": "app_external_identity_key and database-maintained pinned PostgreSQL scalar lower triggers"
+    },
+    "public.external_streamer.external_streamer_review_idx": {
+      "source": "CREATE INDEX external_streamer_review_idx ON public.external_streamer USING btree (review_status, created_at DESC)",
+      "mode": "index",
+      "expression": "review_status,created_at",
+      "predicate": null
+    },
+    "public.external_streamer.external_streamer_secondary_channel_id_unique": {
+      "source": "CREATE UNIQUE INDEX external_streamer_secondary_channel_id_unique ON public.external_streamer USING btree (lower(secondary_channel_id)) WHERE (secondary_channel_id IS NOT NULL)",
+      "mode": "unicode-identity",
+      "enforcedBy": "app_external_identity_key and database-maintained pinned PostgreSQL scalar lower triggers"
+    },
+    "public.external_streamer.external_streamer_secondary_handle_unique": {
+      "source": "CREATE UNIQUE INDEX external_streamer_secondary_handle_unique ON public.external_streamer USING btree (lower(secondary_handle)) WHERE (secondary_handle IS NOT NULL)",
+      "mode": "unicode-identity",
+      "enforcedBy": "app_external_identity_key and database-maintained pinned PostgreSQL scalar lower triggers"
+    },
+    "public.external_streamer_live_state.external_live_due_idx": {
+      "source": "CREATE INDEX external_live_due_idx ON public.external_streamer_live_state USING btree (next_check_at)",
+      "mode": "index",
+      "expression": "next_check_at",
+      "predicate": null
+    },
+    "public.external_streamer_live_state.external_streamer_live_state_pkey": {
+      "source": "CREATE UNIQUE INDEX external_streamer_live_state_pkey ON public.external_streamer_live_state USING btree (external_streamer_id, platform)",
+      "mode": "primary-key"
+    },
+    "public.google_youtube_quota_day.google_youtube_quota_day_pkey": {
+      "source": "CREATE UNIQUE INDEX google_youtube_quota_day_pkey ON public.google_youtube_quota_day USING btree (project_id, usage_date)",
+      "mode": "primary-key"
+    },
+    "public.google_youtube_quota_sync.google_youtube_quota_sync_pkey": {
+      "source": "CREATE UNIQUE INDEX google_youtube_quota_sync_pkey ON public.google_youtube_quota_sync USING btree (project_id)",
+      "mode": "primary-key"
+    },
+    "public.grok_correction_budget.grok_correction_budget_pkey": {
+      "source": "CREATE UNIQUE INDEX grok_correction_budget_pkey ON public.grok_correction_budget USING btree (bucket)",
+      "mode": "primary-key"
+    },
+    "public.listening_event.listening_event_pkey": {
+      "source": "CREATE UNIQUE INDEX listening_event_pkey ON public.listening_event USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.listening_event.listening_event_user_performance_idx": {
+      "source": "CREATE INDEX listening_event_user_performance_idx ON public.listening_event USING btree (user_id, performance_id)",
+      "mode": "index",
+      "expression": "user_id,performance_id",
+      "predicate": null
+    },
+    "public.listening_event.listening_event_user_played_idx": {
+      "source": "CREATE INDEX listening_event_user_played_idx ON public.listening_event USING btree (user_id, played_at DESC)",
+      "mode": "index",
+      "expression": "user_id,played_at",
+      "predicate": null
+    },
+    "public.llm_model_exhaustion.llm_model_exhaustion_pkey": {
+      "source": "CREATE UNIQUE INDEX llm_model_exhaustion_pkey ON public.llm_model_exhaustion USING btree (model, day)",
+      "mode": "primary-key"
+    },
+    "public.llm_request_budget.llm_request_budget_pkey": {
+      "source": "CREATE UNIQUE INDEX llm_request_budget_pkey ON public.llm_request_budget USING btree (model)",
+      "mode": "primary-key"
+    },
+    "public.mlingo_sync.mlingo_sync_pkey": {
+      "source": "CREATE UNIQUE INDEX mlingo_sync_pkey ON public.mlingo_sync USING btree (code)",
+      "mode": "primary-key"
+    },
+    "public.note_storage_budget.note_storage_budget_pkey": {
+      "source": "CREATE UNIQUE INDEX note_storage_budget_pkey ON public.note_storage_budget USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.notification_outbox.notification_outbox_pending_idx": {
+      "source": "CREATE INDEX notification_outbox_pending_idx ON public.notification_outbox USING btree (created_at) WHERE (settled_at IS NULL)",
+      "mode": "index",
+      "expression": "created_at",
+      "predicate": "(settled_at IS NULL)"
+    },
+    "public.notification_outbox.notification_outbox_pkey": {
+      "source": "CREATE UNIQUE INDEX notification_outbox_pkey ON public.notification_outbox USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.notification_outbox.notification_outbox_stream_kind_unique": {
+      "source": "CREATE UNIQUE INDEX notification_outbox_stream_kind_unique ON public.notification_outbox USING btree (stream_id, kind)",
+      "mode": "index",
+      "expression": "stream_id,kind",
+      "predicate": null
+    },
+    "public.performance.performance_pending_idx": {
+      "source": "CREATE INDEX performance_pending_idx ON public.performance USING btree (created_at DESC) WHERE (review_status = 'pending'::review_status)",
+      "mode": "index",
+      "expression": "created_at",
+      "predicate": "(review_status = 'pending')"
+    },
+    "public.performance.performance_pkey": {
+      "source": "CREATE UNIQUE INDEX performance_pkey ON public.performance USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.performance.performance_platform_video_unique": {
+      "source": "CREATE UNIQUE INDEX performance_platform_video_unique ON public.performance USING btree (platform, platform_video_id)",
+      "mode": "index",
+      "expression": "platform,platform_video_id",
+      "predicate": null
+    },
+    "public.performance.performance_primary_channel_idx": {
+      "source": "CREATE INDEX performance_primary_channel_idx ON public.performance USING btree (primary_channel_id)",
+      "mode": "index",
+      "expression": "primary_channel_id",
+      "predicate": null
+    },
+    "public.performance.performance_released_idx": {
+      "source": "CREATE INDEX performance_released_idx ON public.performance USING btree (released_at DESC NULLS LAST) WHERE ((is_active = true) AND (review_status = 'approved'::review_status))",
+      "mode": "index",
+      "expression": "released_at",
+      "predicate": "((is_active = true) AND (review_status = 'approved'))"
+    },
+    "public.performance.performance_song_idx": {
+      "source": "CREATE INDEX performance_song_idx ON public.performance USING btree (song_id)",
+      "mode": "index",
+      "expression": "song_id",
+      "predicate": null
+    },
+    "public.performance.performance_title_trgm_idx": {
+      "source": "CREATE INDEX performance_title_trgm_idx ON public.performance USING gin (title_raw gin_trgm_ops)",
+      "mode": "pending",
+      "reason": "search-index"
+    },
+    "public.performance_performer.performance_performer_channel_idx": {
+      "source": "CREATE INDEX performance_performer_channel_idx ON public.performance_performer USING btree (channel_id)",
+      "mode": "index",
+      "expression": "channel_id",
+      "predicate": null
+    },
+    "public.performance_performer.performance_performer_pkey": {
+      "source": "CREATE UNIQUE INDEX performance_performer_pkey ON public.performance_performer USING btree (performance_id, channel_id, role)",
+      "mode": "primary-key"
+    },
+    "public.private_grok_webhook.private_grok_webhook_pkey": {
+      "source": "CREATE UNIQUE INDEX private_grok_webhook_pkey ON public.private_grok_webhook USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.product_usage_control.product_usage_control_pkey": {
+      "source": "CREATE UNIQUE INDEX product_usage_control_pkey ON public.product_usage_control USING btree (scope)",
+      "mode": "primary-key"
+    },
+    "public.product_usage_daily.product_usage_daily_pkey": {
+      "source": "CREATE UNIQUE INDEX product_usage_daily_pkey ON public.product_usage_daily USING btree (scope, day, account, subject)",
+      "mode": "primary-key"
+    },
+    "public.product_usage_day.product_usage_day_pkey": {
+      "source": "CREATE UNIQUE INDEX product_usage_day_pkey ON public.product_usage_day USING btree (scope, day)",
+      "mode": "primary-key"
+    },
+    "public.reverse_collaborator_budget.reverse_collaborator_budget_pkey": {
+      "source": "CREATE UNIQUE INDEX reverse_collaborator_budget_pkey ON public.reverse_collaborator_budget USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.song.song_pkey": {
+      "source": "CREATE UNIQUE INDEX song_pkey ON public.song USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.song.song_title_trgm_idx": {
+      "source": "CREATE INDEX song_title_trgm_idx ON public.song USING gin (canonical_title gin_trgm_ops)",
+      "mode": "pending",
+      "reason": "search-index"
+    },
+    "public.song.song_type_idx": {
+      "source": "CREATE INDEX song_type_idx ON public.song USING btree (song_type)",
+      "mode": "index",
+      "expression": "song_type",
+      "predicate": null
+    },
+    "public.song.song_vspo_original_idx": {
+      "source": "CREATE INDEX song_vspo_original_idx ON public.song USING btree (created_at) WHERE (is_vspo_original = true)",
+      "mode": "index",
+      "expression": "created_at",
+      "predicate": "(is_vspo_original = true)"
+    },
+    "public.song_tag.song_tag_pkey": {
+      "source": "CREATE UNIQUE INDEX song_tag_pkey ON public.song_tag USING btree (song_id, tag)",
+      "mode": "primary-key"
+    },
+    "public.song_tag.song_tag_tag_idx": {
+      "source": "CREATE INDEX song_tag_tag_idx ON public.song_tag USING btree (tag)",
+      "mode": "index",
+      "expression": "tag",
+      "predicate": null
+    },
+    "public.stream.stream_actual_start_idx": {
+      "source": "CREATE INDEX stream_actual_start_idx ON public.stream USING btree (actual_start_at)",
+      "mode": "index",
+      "expression": "actual_start_at",
+      "predicate": null
+    },
+    "public.stream.stream_channel_status_idx": {
+      "source": "CREATE INDEX stream_channel_status_idx ON public.stream USING btree (channel_id, status)",
+      "mode": "index",
+      "expression": "channel_id,status",
+      "predicate": null
+    },
+    "public.stream.stream_created_at_id_idx": {
+      "source": "CREATE INDEX stream_created_at_id_idx ON public.stream USING btree (created_at DESC, id DESC)",
+      "mode": "index",
+      "expression": "created_at,id",
+      "predicate": null
+    },
+    "public.stream.stream_ended_archive_idx": {
+      "source": "CREATE INDEX stream_ended_archive_idx ON public.stream USING btree (channel_id, actual_end_at DESC) WHERE ((status = 'ended'::stream_status) AND (is_hidden = false))",
+      "mode": "index",
+      "expression": "channel_id,actual_end_at",
+      "predicate": "((status = 'ended') AND (is_hidden = false))"
+    },
+    "public.stream.stream_ended_archive_visible_idx": {
+      "source": "CREATE INDEX stream_ended_archive_visible_idx ON public.stream USING btree (actual_end_at DESC) WHERE ((status = 'ended'::stream_status) AND (is_hidden = false) AND (has_archive = true))",
+      "mode": "index",
+      "expression": "actual_end_at",
+      "predicate": "((status = 'ended') AND (is_hidden = false) AND (has_archive = true))"
+    },
+    "public.stream.stream_ended_recent_idx": {
+      "source": "CREATE INDEX stream_ended_recent_idx ON public.stream USING btree (actual_end_at DESC) WHERE ((status = 'ended'::stream_status) AND (is_hidden = false))",
+      "mode": "index",
+      "expression": "actual_end_at",
+      "predicate": "((status = 'ended') AND (is_hidden = false))"
+    },
+    "public.stream.stream_pkey": {
+      "source": "CREATE UNIQUE INDEX stream_pkey ON public.stream USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.stream.stream_platform_video_unique": {
+      "source": "CREATE UNIQUE INDEX stream_platform_video_unique ON public.stream USING btree (platform, platform_video_id)",
+      "mode": "index",
+      "expression": "platform,platform_video_id",
+      "predicate": null
+    },
+    "public.stream.stream_status_scheduled_idx": {
+      "source": "CREATE INDEX stream_status_scheduled_idx ON public.stream USING btree (status, scheduled_start_at)",
+      "mode": "index",
+      "expression": "status,scheduled_start_at",
+      "predicate": null
+    },
+    "public.stream.stream_title_trgm_idx": {
+      "source": "CREATE INDEX stream_title_trgm_idx ON public.stream USING gin (title gin_trgm_ops)",
+      "mode": "pending",
+      "reason": "search-index"
+    },
+    "public.stream.stream_topic_slug_idx": {
+      "source": "CREATE INDEX stream_topic_slug_idx ON public.stream USING btree (topic_slug) WHERE ((is_hidden = false) AND (topic_slug IS NOT NULL))",
+      "mode": "index",
+      "expression": "topic_slug",
+      "predicate": "((is_hidden = false) AND (topic_slug IS NOT NULL))"
+    },
+    "public.stream_classification.stream_classification_classified_at_idx": {
+      "source": "CREATE INDEX stream_classification_classified_at_idx ON public.stream_classification USING btree (classified_at DESC)",
+      "mode": "index",
+      "expression": "classified_at",
+      "predicate": null
+    },
+    "public.stream_classification.stream_classification_game_canonical_trgm_idx": {
+      "source": "CREATE INDEX stream_classification_game_canonical_trgm_idx ON public.stream_classification USING gin (game_canonical gin_trgm_ops) WHERE (game_canonical IS NOT NULL)",
+      "mode": "pending",
+      "reason": "search-index"
+    },
+    "public.stream_classification.stream_classification_pkey": {
+      "source": "CREATE UNIQUE INDEX stream_classification_pkey ON public.stream_classification USING btree (stream_id)",
+      "mode": "primary-key"
+    },
+    "public.stream_classification.stream_classification_stream_type_idx": {
+      "source": "CREATE INDEX stream_classification_stream_type_idx ON public.stream_classification USING btree (stream_type)",
+      "mode": "index",
+      "expression": "stream_type",
+      "predicate": null
+    },
+    "public.stream_classify_block.stream_classify_block_expires_at_idx": {
+      "source": "CREATE INDEX stream_classify_block_expires_at_idx ON public.stream_classify_block USING btree (expires_at)",
+      "mode": "index",
+      "expression": "expires_at",
+      "predicate": null
+    },
+    "public.stream_classify_block.stream_classify_block_pkey": {
+      "source": "CREATE UNIQUE INDEX stream_classify_block_pkey ON public.stream_classify_block USING btree (stream_id, model)",
+      "mode": "primary-key"
+    },
+    "public.stream_collaborator.stream_collaborator_external_idx": {
+      "source": "CREATE INDEX stream_collaborator_external_idx ON public.stream_collaborator USING btree (external_streamer_id) WHERE (external_streamer_id IS NOT NULL)",
+      "mode": "index",
+      "expression": "external_streamer_id",
+      "predicate": "(external_streamer_id IS NOT NULL)"
+    },
+    "public.stream_collaborator.stream_collaborator_pending_idx": {
+      "source": "CREATE INDEX stream_collaborator_pending_idx ON public.stream_collaborator USING btree (created_at DESC) WHERE (review_status = 'pending'::review_status)",
+      "mode": "index",
+      "expression": "created_at",
+      "predicate": "(review_status = 'pending')"
+    },
+    "public.stream_collaborator.stream_collaborator_pkey": {
+      "source": "CREATE UNIQUE INDEX stream_collaborator_pkey ON public.stream_collaborator USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.stream_collaborator.stream_collaborator_source_idx": {
+      "source": "CREATE INDEX stream_collaborator_source_idx ON public.stream_collaborator USING btree (source)",
+      "mode": "index",
+      "expression": "source",
+      "predicate": null
+    },
+    "public.stream_collaborator.stream_collaborator_stream_idx": {
+      "source": "CREATE INDEX stream_collaborator_stream_idx ON public.stream_collaborator USING btree (stream_id)",
+      "mode": "index",
+      "expression": "stream_id",
+      "predicate": null
+    },
+    "public.stream_collaborator.stream_collaborator_stream_raw_unique": {
+      "source": "CREATE UNIQUE INDEX stream_collaborator_stream_raw_unique ON public.stream_collaborator USING btree (stream_id, raw_name)",
+      "mode": "index",
+      "expression": "stream_id,raw_name",
+      "predicate": null
+    },
+    "public.stream_event.stream_event_active_idx": {
+      "source": "CREATE INDEX stream_event_active_idx ON public.stream_event USING btree (updated_at DESC) WHERE (ends_at IS NULL)",
+      "mode": "index",
+      "expression": "updated_at",
+      "predicate": "(ends_at IS NULL)"
+    },
+    "public.stream_event.stream_event_event_tag_unique": {
+      "source": "CREATE UNIQUE INDEX stream_event_event_tag_unique ON public.stream_event USING btree (event_tag) WHERE (event_tag IS NOT NULL)",
+      "mode": "index",
+      "expression": "event_tag",
+      "predicate": "(event_tag IS NOT NULL)"
+    },
+    "public.stream_event.stream_event_pkey": {
+      "source": "CREATE UNIQUE INDEX stream_event_pkey ON public.stream_event USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.stream_event.stream_event_slug_key": {
+      "source": "CREATE UNIQUE INDEX stream_event_slug_key ON public.stream_event USING btree (slug)",
+      "mode": "unique-constraint"
+    },
+    "public.stream_event_stream.stream_event_stream_event_idx": {
+      "source": "CREATE INDEX stream_event_stream_event_idx ON public.stream_event_stream USING btree (event_id)",
+      "mode": "index",
+      "expression": "event_id",
+      "predicate": null
+    },
+    "public.stream_event_stream.stream_event_stream_pkey": {
+      "source": "CREATE UNIQUE INDEX stream_event_stream_pkey ON public.stream_event_stream USING btree (stream_id)",
+      "mode": "primary-key"
+    },
+    "public.stream_note.stream_note_pkey": {
+      "source": "CREATE UNIQUE INDEX stream_note_pkey ON public.stream_note USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.stream_note.stream_note_user_stream_created_idx": {
+      "source": "CREATE INDEX stream_note_user_stream_created_idx ON public.stream_note USING btree (user_id, stream_id, created_at DESC)",
+      "mode": "index",
+      "expression": "user_id,stream_id,created_at",
+      "predicate": null
+    },
+    "public.stream_status_history.stream_status_history_pkey": {
+      "source": "CREATE UNIQUE INDEX stream_status_history_pkey ON public.stream_status_history USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.stream_status_history.stream_status_history_stream_idx": {
+      "source": "CREATE INDEX stream_status_history_stream_idx ON public.stream_status_history USING btree (stream_id)",
+      "mode": "index",
+      "expression": "stream_id",
+      "predicate": null
+    },
+    "public.stream_viewer_rollup.stream_viewer_rollup_pkey": {
+      "source": "CREATE UNIQUE INDEX stream_viewer_rollup_pkey ON public.stream_viewer_rollup USING btree (stream_id, bucket_start)",
+      "mode": "primary-key"
+    },
+    "public.stream_viewer_snapshot.stream_viewer_snapshot_pkey": {
+      "source": "CREATE UNIQUE INDEX stream_viewer_snapshot_pkey ON public.stream_viewer_snapshot USING btree (stream_id, sampled_at)",
+      "mode": "primary-key"
+    },
+    "public.stream_watch_progress.stream_watch_progress_pkey": {
+      "source": "CREATE UNIQUE INDEX stream_watch_progress_pkey ON public.stream_watch_progress USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.stream_watch_progress.stream_watch_progress_unique": {
+      "source": "CREATE UNIQUE INDEX stream_watch_progress_unique ON public.stream_watch_progress USING btree (user_id, stream_id)",
+      "mode": "index",
+      "expression": "user_id,stream_id",
+      "predicate": null
+    },
+    "public.stream_watch_progress.stream_watch_progress_user_recent_idx": {
+      "source": "CREATE INDEX stream_watch_progress_user_recent_idx ON public.stream_watch_progress USING btree (user_id, last_watched_at DESC)",
+      "mode": "index",
+      "expression": "user_id,last_watched_at",
+      "predicate": null
+    },
+    "public.subtitle_cue_feedback.subtitle_cue_feedback_created_at_idx": {
+      "source": "CREATE INDEX subtitle_cue_feedback_created_at_idx ON public.subtitle_cue_feedback USING btree (created_at DESC)",
+      "mode": "index",
+      "expression": "created_at",
+      "predicate": null
+    },
+    "public.subtitle_cue_feedback.subtitle_cue_feedback_pkey": {
+      "source": "CREATE UNIQUE INDEX subtitle_cue_feedback_pkey ON public.subtitle_cue_feedback USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.subtitle_cue_feedback.subtitle_cue_feedback_track_cue_idx": {
+      "source": "CREATE INDEX subtitle_cue_feedback_track_cue_idx ON public.subtitle_cue_feedback USING btree (platform, platform_video_id, target_lang, track_revision, cue_start_ms)",
+      "mode": "index",
+      "expression": "platform,platform_video_id,target_lang,track_revision,cue_start_ms",
+      "predicate": null
+    },
+    "public.subtitle_cue_feedback.subtitle_cue_feedback_user_cue_reason_idx": {
+      "source": "CREATE UNIQUE INDEX subtitle_cue_feedback_user_cue_reason_idx ON public.subtitle_cue_feedback USING btree (user_id, platform, platform_video_id, target_lang, track_revision, cue_start_ms, cue_end_ms, reason)",
+      "mode": "index",
+      "expression": "user_id,platform,platform_video_id,target_lang,track_revision,cue_start_ms,cue_end_ms,reason",
+      "predicate": null
+    },
+    "public.subtitle_feedback_download_budget.subtitle_feedback_download_budget_pkey": {
+      "source": "CREATE UNIQUE INDEX subtitle_feedback_download_budget_pkey ON public.subtitle_feedback_download_budget USING btree (singleton)",
+      "mode": "primary-key"
+    },
+    "public.subtitle_job_status.subtitle_job_status_pkey": {
+      "source": "CREATE UNIQUE INDEX subtitle_job_status_pkey ON public.subtitle_job_status USING btree (platform, platform_video_id)",
+      "mode": "primary-key"
+    },
+    "public.subtitle_track.subtitle_track_pkey": {
+      "source": "CREATE UNIQUE INDEX subtitle_track_pkey ON public.subtitle_track USING btree (platform, platform_video_id, target_lang)",
+      "mode": "primary-key"
+    },
+    "public.subtitle_track_revision.subtitle_track_revision_pkey": {
+      "source": "CREATE UNIQUE INDEX subtitle_track_revision_pkey ON public.subtitle_track_revision USING btree (platform, platform_video_id, target_lang, revision)",
+      "mode": "primary-key"
+    },
+    "public.subtitle_track_revision.subtitle_track_revision_superseded_at_idx": {
+      "source": "CREATE INDEX subtitle_track_revision_superseded_at_idx ON public.subtitle_track_revision USING btree (superseded_at)",
+      "mode": "index",
+      "expression": "superseded_at",
+      "predicate": null
+    },
+    "public.subtitle_transcript.subtitle_transcript_pkey": {
+      "source": "CREATE UNIQUE INDEX subtitle_transcript_pkey ON public.subtitle_transcript USING btree (platform, platform_video_id, source_lang)",
+      "mode": "primary-key"
+    },
+    "public.user_clip_block.user_clip_block_pkey": {
+      "source": "CREATE UNIQUE INDEX user_clip_block_pkey ON public.user_clip_block USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.user_clip_block.user_clip_block_unique": {
+      "source": "CREATE UNIQUE INDEX user_clip_block_unique ON public.user_clip_block USING btree (user_id, clip_video_id)",
+      "mode": "index",
+      "expression": "user_id,clip_video_id",
+      "predicate": null
+    },
+    "public.user_clip_channel_block.user_clip_channel_block_pkey": {
+      "source": "CREATE UNIQUE INDEX user_clip_channel_block_pkey ON public.user_clip_channel_block USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.user_clip_channel_block.user_clip_channel_block_unique": {
+      "source": "CREATE UNIQUE INDEX user_clip_channel_block_unique ON public.user_clip_channel_block USING btree (user_id, clip_channel_id)",
+      "mode": "index",
+      "expression": "user_id,clip_channel_id",
+      "predicate": null
+    },
+    "public.user_clip_favorite.user_clip_favorite_order_idx": {
+      "source": "CREATE INDEX user_clip_favorite_order_idx ON public.user_clip_favorite USING btree (user_id, display_order)",
+      "mode": "index",
+      "expression": "user_id,display_order",
+      "predicate": null
+    },
+    "public.user_clip_favorite.user_clip_favorite_pkey": {
+      "source": "CREATE UNIQUE INDEX user_clip_favorite_pkey ON public.user_clip_favorite USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.user_clip_favorite.user_clip_favorite_unique": {
+      "source": "CREATE UNIQUE INDEX user_clip_favorite_unique ON public.user_clip_favorite USING btree (user_id, clip_video_id)",
+      "mode": "index",
+      "expression": "user_id,clip_video_id",
+      "predicate": null
+    },
+    "public.user_favorite.user_favorite_order_idx": {
+      "source": "CREATE INDEX user_favorite_order_idx ON public.user_favorite USING btree (user_id, display_order)",
+      "mode": "index",
+      "expression": "user_id,display_order",
+      "predicate": null
+    },
+    "public.user_favorite.user_favorite_pkey": {
+      "source": "CREATE UNIQUE INDEX user_favorite_pkey ON public.user_favorite USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.user_favorite.user_favorite_unique": {
+      "source": "CREATE UNIQUE INDEX user_favorite_unique ON public.user_favorite USING btree (user_id, channel_id)",
+      "mode": "index",
+      "expression": "user_id,channel_id",
+      "predicate": null
+    },
+    "public.user_feedback.user_feedback_anon_created_at_idx": {
+      "source": "CREATE INDEX user_feedback_anon_created_at_idx ON public.user_feedback USING btree (created_at DESC) WHERE (user_id IS NULL)",
+      "mode": "index",
+      "expression": "created_at",
+      "predicate": "(user_id IS NULL)"
+    },
+    "public.user_feedback.user_feedback_created_at_idx": {
+      "source": "CREATE INDEX user_feedback_created_at_idx ON public.user_feedback USING btree (created_at DESC)",
+      "mode": "index",
+      "expression": "created_at",
+      "predicate": null
+    },
+    "public.user_feedback.user_feedback_ip_hash_created_at_idx": {
+      "source": "CREATE INDEX user_feedback_ip_hash_created_at_idx ON public.user_feedback USING btree (ip_hash, created_at DESC) WHERE (ip_hash IS NOT NULL)",
+      "mode": "index",
+      "expression": "ip_hash,created_at",
+      "predicate": "(ip_hash IS NOT NULL)"
+    },
+    "public.user_feedback.user_feedback_pkey": {
+      "source": "CREATE UNIQUE INDEX user_feedback_pkey ON public.user_feedback USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.user_feedback.user_feedback_user_created_at_idx": {
+      "source": "CREATE INDEX user_feedback_user_created_at_idx ON public.user_feedback USING btree (user_id, created_at DESC)",
+      "mode": "index",
+      "expression": "user_id,created_at",
+      "predicate": null
+    },
+    "public.user_music_preference.user_music_preference_performance_idx": {
+      "source": "CREATE INDEX user_music_preference_performance_idx ON public.user_music_preference USING btree (performance_id)",
+      "mode": "index",
+      "expression": "performance_id",
+      "predicate": null
+    },
+    "public.user_music_preference.user_music_preference_pkey": {
+      "source": "CREATE UNIQUE INDEX user_music_preference_pkey ON public.user_music_preference USING btree (user_id)",
+      "mode": "primary-key"
+    },
+    "public.user_playlist.user_playlist_pkey": {
+      "source": "CREATE UNIQUE INDEX user_playlist_pkey ON public.user_playlist USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.user_playlist.user_playlist_share_token_unique": {
+      "source": "CREATE UNIQUE INDEX user_playlist_share_token_unique ON public.user_playlist USING btree (share_token) WHERE (share_token IS NOT NULL)",
+      "mode": "index",
+      "expression": "share_token",
+      "predicate": "(share_token IS NOT NULL)"
+    },
+    "public.user_playlist.user_playlist_user_type_name_unique": {
+      "source": "CREATE UNIQUE INDEX user_playlist_user_type_name_unique ON public.user_playlist USING btree (user_id, playlist_type, name)",
+      "mode": "index",
+      "expression": "user_id,playlist_type,name",
+      "predicate": null
+    },
+    "public.user_playlist.user_playlist_user_type_order_idx": {
+      "source": "CREATE INDEX user_playlist_user_type_order_idx ON public.user_playlist USING btree (user_id, playlist_type, display_order)",
+      "mode": "index",
+      "expression": "user_id,playlist_type,display_order",
+      "predicate": null
+    },
+    "public.user_playlist_item.user_playlist_item_clip_unique": {
+      "source": "CREATE UNIQUE INDEX user_playlist_item_clip_unique ON public.user_playlist_item USING btree (playlist_id, clip_video_id) WHERE (clip_video_id IS NOT NULL)",
+      "mode": "index",
+      "expression": "playlist_id,clip_video_id",
+      "predicate": "(clip_video_id IS NOT NULL)"
+    },
+    "public.user_playlist_item.user_playlist_item_performance_unique": {
+      "source": "CREATE UNIQUE INDEX user_playlist_item_performance_unique ON public.user_playlist_item USING btree (playlist_id, performance_id) WHERE (performance_id IS NOT NULL)",
+      "mode": "index",
+      "expression": "playlist_id,performance_id",
+      "predicate": "(performance_id IS NOT NULL)"
+    },
+    "public.user_playlist_item.user_playlist_item_pkey": {
+      "source": "CREATE UNIQUE INDEX user_playlist_item_pkey ON public.user_playlist_item USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.user_playlist_item.user_playlist_item_playlist_order_idx": {
+      "source": "CREATE INDEX user_playlist_item_playlist_order_idx ON public.user_playlist_item USING btree (playlist_id, display_order)",
+      "mode": "index",
+      "expression": "playlist_id,display_order",
+      "predicate": null
+    },
+    "public.user_playlist_item.user_playlist_item_stream_unique": {
+      "source": "CREATE UNIQUE INDEX user_playlist_item_stream_unique ON public.user_playlist_item USING btree (playlist_id, stream_id) WHERE (stream_id IS NOT NULL)",
+      "mode": "index",
+      "expression": "playlist_id,stream_id",
+      "predicate": "(stream_id IS NOT NULL)"
+    },
+    "public.user_profile.user_profile_oshi_channel_idx": {
+      "source": "CREATE INDEX user_profile_oshi_channel_idx ON public.user_profile USING btree (oshi_channel_id)",
+      "mode": "index",
+      "expression": "oshi_channel_id",
+      "predicate": null
+    },
+    "public.user_profile.user_profile_pkey": {
+      "source": "CREATE UNIQUE INDEX user_profile_pkey ON public.user_profile USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.user_profile.user_profile_supabase_user_id_unique": {
+      "source": "CREATE UNIQUE INDEX user_profile_supabase_user_id_unique ON public.user_profile USING btree (supabase_user_id)",
+      "mode": "unique-constraint"
+    },
+    "public.user_profile.user_profile_username_idx": {
+      "source": "CREATE INDEX user_profile_username_idx ON public.user_profile USING btree (username)",
+      "mode": "index",
+      "expression": "username",
+      "predicate": null
+    },
+    "public.user_profile.user_profile_username_unique": {
+      "source": "CREATE UNIQUE INDEX user_profile_username_unique ON public.user_profile USING btree (username)",
+      "mode": "unique-constraint"
+    },
+    "public.user_role_assignment.user_role_assignment_user_id_role_pk": {
+      "source": "CREATE UNIQUE INDEX user_role_assignment_user_id_role_pk ON public.user_role_assignment USING btree (user_id, role)",
+      "mode": "primary-key"
+    },
+    "public.viewer_retention_state.viewer_retention_state_pkey": {
+      "source": "CREATE UNIQUE INDEX viewer_retention_state_pkey ON public.viewer_retention_state USING btree (singleton)",
+      "mode": "primary-key"
+    },
+    "public.watch_youtube_status_budget.watch_youtube_status_budget_pkey": {
+      "source": "CREATE UNIQUE INDEX watch_youtube_status_budget_pkey ON public.watch_youtube_status_budget USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.websub_event.websub_event_pkey": {
+      "source": "CREATE UNIQUE INDEX websub_event_pkey ON public.websub_event USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.websub_event.websub_event_unique": {
+      "source": "CREATE UNIQUE INDEX websub_event_unique ON public.websub_event USING btree (platform, platform_video_id)",
+      "mode": "index",
+      "expression": "platform,platform_video_id",
+      "predicate": null
+    },
+    "public.websub_event.websub_event_unprocessed_idx": {
+      "source": "CREATE INDEX websub_event_unprocessed_idx ON public.websub_event USING btree (processed_at, received_at)",
+      "mode": "index",
+      "expression": "processed_at,received_at",
+      "predicate": null
+    },
+    "public.websub_subscription.websub_subscription_pkey": {
+      "source": "CREATE UNIQUE INDEX websub_subscription_pkey ON public.websub_subscription USING btree (callback_kind, platform_channel_id)",
+      "mode": "primary-key"
+    },
+    "public.worker_job_run.worker_job_run_pkey": {
+      "source": "CREATE UNIQUE INDEX worker_job_run_pkey ON public.worker_job_run USING btree (job_name)",
+      "mode": "primary-key"
+    },
+    "public.youtube_admission_day.youtube_admission_day_pkey": {
+      "source": "CREATE UNIQUE INDEX youtube_admission_day_pkey ON public.youtube_admission_day USING btree (usage_date)",
+      "mode": "primary-key"
+    },
+    "public.youtube_comments_budget.youtube_comments_budget_pkey": {
+      "source": "CREATE UNIQUE INDEX youtube_comments_budget_pkey ON public.youtube_comments_budget USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.youtube_live_refresh_budget.youtube_live_refresh_budget_pkey": {
+      "source": "CREATE UNIQUE INDEX youtube_live_refresh_budget_pkey ON public.youtube_live_refresh_budget USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.youtube_quota_usage.youtube_quota_usage_date_idx": {
+      "source": "CREATE INDEX youtube_quota_usage_date_idx ON public.youtube_quota_usage USING btree (usage_date)",
+      "mode": "index",
+      "expression": "usage_date",
+      "predicate": null
+    },
+    "public.youtube_quota_usage.youtube_quota_usage_pkey": {
+      "source": "CREATE UNIQUE INDEX youtube_quota_usage_pkey ON public.youtube_quota_usage USING btree (usage_date, api_key_suffix)",
+      "mode": "primary-key"
+    },
+    "public.youtube_status_control.youtube_status_control_pkey": {
+      "source": "CREATE UNIQUE INDEX youtube_status_control_pkey ON public.youtube_status_control USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.youtube_status_frame.youtube_status_frame_pkey": {
+      "source": "CREATE UNIQUE INDEX youtube_status_frame_pkey ON public.youtube_status_frame USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.external_twitch_archive_budget.external_twitch_archive_budget_pkey": {
+      "source": "CREATE UNIQUE INDEX external_twitch_archive_budget_pkey ON public.external_twitch_archive_budget USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.release_note.release_note_pkey": {
+      "source": "CREATE UNIQUE INDEX release_note_pkey ON public.release_note USING btree (id)",
+      "mode": "primary-key"
+    },
+    "public.release_note.release_note_published_date_idx": {
+      "source": "CREATE INDEX release_note_published_date_idx ON public.release_note USING btree (release_date DESC) WHERE (status = 'published'::text)",
+      "mode": "index",
+      "expression": "release_date DESC",
+      "predicate": "status='published'"
+    },
+    "public.release_note.release_note_release_date_key": {
+      "source": "CREATE UNIQUE INDEX release_note_release_date_key ON public.release_note USING btree (release_date)",
+      "mode": "unique-constraint"
+    },
+    "public.cr_cup_prediction_network.cr_cup_prediction_network_pkey": {
+      "source": "CREATE UNIQUE INDEX cr_cup_prediction_network_pkey ON public.cr_cup_prediction_network USING btree (scope, network, day)",
+      "mode": "primary-key"
+    },
+    "public.cr_cup_prediction_poll.cr_cup_prediction_poll_pkey": {
+      "source": "CREATE UNIQUE INDEX cr_cup_prediction_poll_pkey ON public.cr_cup_prediction_poll USING btree (scope)",
+      "mode": "primary-key"
+    },
+    "public.cr_cup_prediction_vote.cr_cup_prediction_vote_pkey": {
+      "source": "CREATE UNIQUE INDEX cr_cup_prediction_vote_pkey ON public.cr_cup_prediction_vote USING btree (scope, voter)",
+      "mode": "primary-key"
+    }
+  },
+  "views": {
+    "public.youtube_quota_report": {
+      "source": " SELECT q.usage_date,\n    q.api_key_suffix,\n    (q.units_used)::bigint AS units_used,\n    (q.calls_count)::bigint AS calls_count\n   FROM youtube_quota_usage q\n  WHERE (NOT (EXISTS ( SELECT 1\n           FROM youtube_status_control c\n          WHERE ((c.strict_since IS NOT NULL) AND (q.usage_date >= c.strict_since)))))\nUNION ALL\n SELECT youtube_admission_day.usage_date,\n    'shared'::text AS api_key_suffix,\n    ((youtube_admission_day.ordinary + youtube_admission_day.status))::bigint AS units_used,\n    (((youtube_admission_day.ordinary + youtube_admission_day.status) + youtube_admission_day.search))::bigint AS calls_count\n   FROM youtube_admission_day;",
+      "sql": "CREATE VIEW public__youtube_quota_report AS SELECT q.usage_date,q.api_key_suffix,q.units_used,q.calls_count FROM public__youtube_quota_usage q WHERE NOT EXISTS(SELECT 1 FROM public__youtube_status_control c WHERE c.strict_since IS NOT NULL AND q.usage_date>=c.strict_since) UNION ALL SELECT usage_date,'shared' AS api_key_suffix,ordinary+status AS units_used,ordinary+status+search AS calls_count FROM public__youtube_admission_day"
+    }
+  }
+}

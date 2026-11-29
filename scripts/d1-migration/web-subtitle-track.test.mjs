@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
+import {tmpdir} from 'node:os';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {buildSchema} from './schema.mjs';
+const root=fileURLToPath(new URL('../../',import.meta.url)),catalog=JSON.parse(readFileSync(new URL('./fixtures/application-catalog.json',import.meta.url)));
+for(const [name,hash]of Object.entries({'web-subtitle-track-route-source.ts':'6fd5249436793a981efb6318eb41191343710ae8d5c8f994a20df5f0a2c994ad'}))assert.equal(createHash('sha256').update(readFileSync(root+'scripts/d1-migration/fixtures/'+name)).digest('hex'),hash);
+const req=createRequire(new URL('../../packages/db/package.json',import.meta.url)),web=createRequire(new URL('../../apps/web/package.json',import.meta.url)),tools=createRequire(web.resolve('wrangler/package.json'));
+const {PGlite}=req('@electric-sql/pglite'),{drizzle}=req('drizzle-orm/pglite'),id=n=>'ef000000-0000-4000-8000-'+String(n).padStart(12,'0'),q=s=>'"'+s.replaceAll('"','""')+'"',now='2026-09-30T00:00:00.000000Z';
+test('subtitle track actual GET matches frozen PostgreSQL source on local workerd',async t=>{
+ const dir=mkdtempSync(tmpdir()+'/d1-subtitle-track-'),savedFetch=globalThis.fetch;let pg,mf,calls=0,reads=0,writes=0,bytes=0,mutate,charges=[];
+ const f={pg:null,pgCalls:0,caches:[],fetches:0,body:null,objectError:false};globalThis.__subtitleTrack=f;
+ try{
+  globalThis.fetch=async()=>{throw Error('Unadmitted provider request')};
+  const bundled=await tools('esbuild').build({stdin:{resolveDir:root,contents:`export * as current from './apps/web/app/api/subtitles/[platform]/[videoId]/route.ts';export * as original from 'source:track';export {withNativeWebStorage} from './apps/web/lib/db/native-web-context.ts';export {POSTGRES_TEXT_PROFILE} from './packages/db/src/d1/postgres-trigram.ts';export {withQueryAbort} from './packages/db/src/query-abort.ts';export {verificationSignature} from './packages/db/subtitle-objects.mjs';`},bundle:true,write:false,format:'esm',platform:'node',tsconfig:root+'apps/web/tsconfig.json',banner:{js:`import {createRequire as fixtureRequire} from 'node:module';const require=fixtureRequire(import.meta.url);const RealDate=globalThis.Date;class Date extends RealDate{constructor(...args){super(...(args.length?args:['${now}']));}static now(){return RealDate.parse('${now}');}}`},plugins:[{name:'offline',setup(b){
+   b.onResolve({filter:/^source:/},a=>({path:'track',namespace:'source'}));b.onLoad({filter:/.*/,namespace:'source'},()=>({contents:readFileSync(root+'scripts/d1-migration/fixtures/web-subtitle-track-route-source.ts','utf8'),loader:'ts',resolveDir:root+'apps/web/lib/subtitles'}));
+   const aliases={'@tsukimi/db/subtitle-objects':'objects','@tsukimi/db':'db','@/lib/cached-query':'cache','next/server':'next',postgres:'pg'};
+   b.onResolve({filter:/.*/},a=>aliases[a.path]?{path:aliases[a.path],namespace:'offline'}:null);b.onLoad({filter:/.*/,namespace:'offline'},a=>({resolveDir:root,contents:({objects:`import {readSubtitleObject as read,verifyChallenge as verify} from './packages/db/subtitle-objects.mjs';export {descriptor,validateBody} from './packages/db/subtitle-objects.mjs';export function verifyChallenge(req,p,v){return verify(req,p,v,'fixture-secret-never-real',Date.now());}export async function readSubtitleObject(metadata){const f=globalThis.__subtitleTrack;f.fetches++;return read(metadata,{origin:'https://fixture.test',key:'fixture'},async()=>{if(f.objectError)throw Error('fixture unavailable');return new Response(f.body);});}`,db:`export * from './packages/db/src/index.ts';export function getDb(){const f=globalThis.__subtitleTrack;f.pgCalls++;if(!f.pg)throw Error('Forbidden PostgreSQL fallback');return f.pg}`,cache:'export function cachedQuery(fn,key,options){globalThis.__subtitleTrack.caches.push({key,options});return fn}',next:'export const NextResponse={json:(body,init)=>Response.json(body,init)}',pg:'export default function(){throw Error("Forbidden PostgreSQL connection")}'})[a.path]}));
+  }}]});writeFileSync(dir+'/runtime.mjs',bundled.outputFiles[0].text);const r=await import(pathToFileURL(dir+'/runtime.mjs'));
+  pg=new PGlite();for(const en of catalog.enums)await pg.exec('CREATE TYPE '+q(en.name)+' AS ENUM('+en.labels.map(x=>"'"+x+"'").join(',')+')');
+  for(const name of ['channel','stream','stream_classification','subtitle_track','subtitle_job_status','stream_collaborator','clip_video']){const table=catalog.tables.find(t=>t.name===name),defs=table.columns.map(c=>q(c.name)+' '+c.type+(c.nullable?'':' NOT NULL')+(c.default?' DEFAULT '+c.default:''));for(const c of table.constraints.filter(c=>['p','u','c'].includes(c.kind)))defs.push(c.definition.replace(/ NOT VALID$/,''));await pg.exec('CREATE TABLE '+q(name)+'('+defs.join(',')+')');}
+  await pg.exec(`CREATE FUNCTION public.now() RETURNS timestamptz LANGUAGE sql IMMUTABLE AS $$SELECT '${now}'::timestamptz$$;SET search_path=public,pg_catalog`);
+  const pgDb=drizzle(pg),db=new Proxy(pgDb,{get(target,key){if(key==='execute')return async query=>(await target.execute(query)).rows;return Reflect.get(target,key,target);}}),{Miniflare,convertV4MiniflareOptions}=tools('miniflare');mf=new Miniflare({...convertV4MiniflareOptions({cf:false,workers:[{name:'subtitles',modules:true,script:'export default{fetch(){return new Response("offline")}}',compatibilityDate:'2026-09-01',d1Databases:{DB:'subtitle-local'}}]}),telemetry:{enabled:false}});const d1=await mf.getD1Database('DB');for(const s of buildSchema(catalog,{allowIncompleteForLocalTests:true}).statements)await d1.prepare(s.sql).run();
+  const binding={prepare:sql=>d1.prepare(sql.replaceAll("'now'","'"+now+"'")),batch:async ss=>{calls++;const rs=await d1.batch(ss);for(const row of rs){reads+=row.meta.rows_read;writes+=row.meta.rows_written;}bytes+=Buffer.byteLength(JSON.stringify(rs));charges.push(...rs.map(r=>({reads:r.meta.rows_read,bytes:Buffer.byteLength(JSON.stringify(r)),returned:r.results.length})));return mutate?mutate(rs):rs;}};
+  const options={binding,namespace:'subtitle-catalog-fixture',textProfile:r.POSTGRES_TEXT_PROFILE.id,similarityThreshold:0.3};const native=fn=>r.withNativeWebStorage(options,fn),source=async fn=>{f.pg=db;try{return await fn();}finally{f.pg=null;}};
+  const resetMeter=()=>{calls=reads=writes=bytes=0;charges=[];f.pgCalls=0;mutate=null;f.fetches=0;};
+  const put=async(name,rows)=>{const table=catalog.tables.find(t=>t.name===name);for(const row of rows){const keys=Object.keys(row);await pg.query('INSERT INTO '+name+'('+keys.map(q).join(',')+')VALUES('+keys.map((_,i)=>'$'+(i+1)).join(',')+')',keys.map(k=>row[k]));await d1.prepare('INSERT INTO public__'+name+'('+keys.map(q).join(',')+')VALUES('+keys.map(()=>'?').join(',')+')').bind(...keys.map(k=>{const c=table.columns.find(c=>c.name===k),v=row[k];return v===null?null:c.type==='boolean'?Number(v):c.type.endsWith('[]')||c.type==='jsonb'?JSON.stringify(v):v;})).run();}};
+  const call=(mod,videoId,platform='youtube',query='',headers={})=>mod.GET(new Request('https://fixture.test/api?'+query,{headers}),{params:Promise.resolve({platform,videoId})});
+  const wire=async response=>({status:response.status,headers:Object.fromEntries(response.headers),body:await response.json()});
+  const compare=async(...args)=>{const expected=await source(async()=>wire(await call(r.original,...args)));resetMeter();const actual=await native(async()=>wire(await call(r.current,...args)));
+   // The merged optional R2 cache adds this diagnostic. This fixture has no
+   // R2 binding: object success must be origin; inline/failure must omit it.
+   const {'x-subtitle-store':objectStore,...legacyHeaders}=actual.headers;
+   assert.equal(objectStore,expected.headers['x-subtitle-source']==='object'?'origin':undefined);
+   assert.deepEqual({...actual,headers:legacyHeaders},expected);assert.equal(f.pgCalls,0);assert.equal(writes,0);return actual;};
+  const update=async(name,column,value,video)=>{const isJson=column==='cues';await pg.query('UPDATE '+name+' SET '+q(column)+'=$1'+(isJson?'::jsonb':'')+' WHERE platform_video_id=$2',[isJson?JSON.stringify(value):value,video]);await d1.prepare('UPDATE public__'+name+' SET '+q(column)+'=? WHERE platform_video_id=?').bind(isJson?JSON.stringify(value):value,video).run();};
+  await put('channel',[{id:id(1),slug:'active',display_name:'Active',primary_platform:'youtube',is_active:true,review_status:'approved'},{id:id(2),slug:'pending',display_name:'Pending',primary_platform:'youtube',review_status:'pending'}]);
+  await put('stream',Array.from({length:12},(_,i)=>({id:id(200+i),channel_id:id(i===2?2:1),platform:i===3?'twitch':'youtube',platform_video_id:i===3?'schedule:foo':'video-'+i,title:'Fixture',status:'ended',is_hidden:i===1,is_members_only:i===4})));
+  await put('subtitle_track',[{platform:'youtube',platform_video_id:'video-0',target_lang:'zh-Hant',source_lang:'ja',model:'fixture',cues:[{s:0,e:1000,ja:'原文',zh:'字幕',extra:{array:[1,true,null]}}],revision:id(500)}]);
+  await put('subtitle_job_status',[{platform:'youtube',platform_video_id:'video-5',stage:'translating',pct:45,updated_at:'2026-09-29T23:15:00.000000Z'},{platform:'youtube',platform_video_id:'video-6',stage:'translating',pct:45,updated_at:'2026-09-29T23:14:59.999999Z'},{platform:'youtube',platform_video_id:'video-7',stage:'queued',pct:45,updated_at:now}]);
+  await t.test('validation/proof before DB, visibility first, precise job staleness and cache headers',async()=>{
+   for(const args of [['x','invalid'],['','youtube'],['x'.repeat(129),'youtube'],['video-0','youtube','storage_verification=invalid']]){const result=await compare(...args);assert.ok([400,401].includes(result.status));assert.equal(calls,0);}
+   for(const args of [['video-1'],['video-2'],['schedule:foo','twitch'],['video-4'],['unknown']]){assert.equal((await compare(...args)).status,404);assert.equal(calls,1);}
+   const inline=await compare('video-0');assert.equal(inline.headers['x-subtitle-source'],'inline');assert.ok(inline.headers['cache-control'].includes('604800'));assert.equal(calls,2);
+   for(const n of [5,6,7,8]){const response=await compare('video-'+n);assert.equal(calls,3);if(n===5)assert.equal(response.body.status,'processing');if(n===6||n===7)assert.equal(response.body.status,'pending');if(n===8)assert.equal(response.body.status,'none');}
+   const nonce=id(999),timestamp=String(Date.parse(now)),signature=r.verificationSignature('youtube','video-0',nonce,timestamp,'fixture-secret-never-real');const proof=await compare('video-0','youtube','storage_verification='+nonce,{'x-subtitle-verification-time':timestamp,'x-subtitle-verification-signature':signature});assert.equal(proof.headers['cache-control'],'private, no-store');assert.equal(proof.headers['x-subtitle-verification'],nonce);
+  });
+  await t.test('object integrity, object-only failure, dual fallback and signed proof retain source results',async()=>{
+   f.body=JSON.stringify([{s:1,e:2,ja:'object',zh:'对象'}]);const hash=createHash('sha256').update(f.body).digest('hex');
+   await put('subtitle_track',[{platform:'youtube',platform_video_id:'video-9',target_lang:'zh-Hant',source_lang:'ja',model:'fixture',cues:null,revision:id(509),payload_key:'v1/'+hash+'.json',payload_sha256:hash,payload_bytes:Buffer.byteLength(f.body),cue_count:1},{platform:'youtube',platform_video_id:'video-10',target_lang:'zh-Hant',source_lang:'ja',model:'fixture',cues:[{s:1,e:2,ja:'fallback',zh:'后备'}],revision:id(510),payload_key:'v1/'+hash+'.json',payload_sha256:hash,payload_bytes:Buffer.byteLength(f.body),cue_count:1}]);
+   let result=await compare('video-9');assert.equal(result.headers['x-subtitle-source'],'object');assert.equal(result.headers['x-subtitle-payload-sha256'],hash);assert.equal(f.fetches,1);
+   f.objectError=true;result=await compare('video-9');assert.equal(result.status,503);assert.equal(result.headers['retry-after'],'60');assert.equal(f.fetches,1);result=await compare('video-10');assert.equal(result.headers['x-subtitle-source'],'inline-fallback');assert.ok(result.headers['cache-control'].includes('s-maxage=60'));f.objectError=false;
+   f.body='[]';result=await compare('video-9');assert.equal(result.status,503);assert.equal(f.fetches,1);
+  });
+  await t.test('large multilingual and escaped inline JSON remains lossless with bounded keyed receipts',async()=>{
+   for(const cues of [Array.from({length:5000},(_,i)=>({s:i*1000,e:i*1000+900,ja:'原文😀',zh:'字幕中文'})),[{s:0,e:1000,ja:'\u0001'.repeat(250000),zh:'source-valid escaped worst case'}]]){
+    await update('subtitle_track','cues',cues,'video-0');const expectedBytes=Buffer.byteLength(JSON.stringify(cues));const result=await compare('video-0');assert.deepEqual(result.body.cues,cues);assert.ok(reads<=5);assert.equal(calls,2);t.diagnostic(JSON.stringify({case:'inlineTrack',sourceJsonBytes:expectedBytes,calls,reads,writes,bytes,charges}));
+   }
+  });
+  await t.test('PostgreSQL default and failed receipt/unknown outcome/cancellation do not retry',async()=>{
+   assert.deepEqual(await source(async()=>wire(await call(r.current,'video-0'))),await source(async()=>wire(await call(r.original,'video-0'))));
+   for(const video of ['video-0','video-8']){f.pgCalls=0;await source(()=>call(r.current,video));assert.equal(f.pgCalls,1,'one shared PostgreSQL handle per GET');}
+   for(const corrupt of [()=>{throw Error('unknown outcome')},rs=>[{...rs[0],success:false}],rs=>[{...rs[0],meta:{...rs[0].meta,rows_read:null}}],rs=>[{...rs[0],meta:{...rs[0].meta,rows_written:1}}]]){resetMeter();mutate=corrupt;await assert.rejects(native(()=>call(r.current,'video-0')));assert.equal(calls,1);assert.equal(f.fetches,0);assert.equal(f.pgCalls,0);}
+   resetMeter();await assert.rejects(native(()=>r.withQueryAbort(AbortSignal.abort(),()=>call(r.current,'video-0'))));assert.equal(calls,0);
+  });
+ }finally{globalThis.fetch=savedFetch;delete globalThis.__subtitleTrack;await mf?.dispose();await pg?.close();rmSync(dir,{recursive:true,force:true});}
+});

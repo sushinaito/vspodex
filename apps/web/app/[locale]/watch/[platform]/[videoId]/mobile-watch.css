@@ -1,0 +1,796 @@
+/* Mobile watch shell. Keep player/panels mounted when changing the visible panel. */
+.mw-heading,
+.mw-bar,
+.mw-tabs,
+.mw-empty {
+  display: none;
+}
+.mw-panel,
+.mw-panel-content,
+.mw-details,
+.mw-extra-details {
+  display: contents;
+}
+@media (max-width: 767px) {
+  body:has(.ts-watch-mobile) .ts-header,
+  body:has(.ts-watch-mobile) .ts-footer,
+  body:has(.ts-watch-mobile) .ts-cs-bottom-nav {
+    display: none;
+  }
+  body:has(.ts-watch-mobile) {
+    overflow: hidden;
+  }
+  body:has(.ts-watch-mobile) .ts-main {
+    padding: 0;
+    min-height: 0;
+  }
+  #watch-shell.ts-watch-mobile {
+    height: 100svh;
+    height: 100dvh;
+    max-width: none;
+    padding: 0;
+    margin: 0;
+    gap: 0;
+    display: flex;
+    flex-direction: column;
+    container-type: normal;
+    background: var(--ts-bg);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .ts-watch-mobile > .mw-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px 4px 6px;
+    flex: none;
+    min-height: 48px;
+    border-bottom: 1px solid var(--ts-line);
+    font-size: 13px;
+  }
+  .mw-heading .ts-header-back {
+    display: flex;
+    flex: none;
+    width: 40px;
+    height: 40px;
+  }
+  .mw-heading > a {
+    font-size: 22px;
+    color: var(--ts-accent);
+    text-decoration: none;
+    flex: none;
+  }
+  .mw-heading > .mw-heading__channel,
+  .mw-heading > span:first-of-type {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .mw-status {
+    margin-left: auto;
+    white-space: nowrap;
+    font-size: 11px;
+    padding: 3px 7px;
+    border: 1px solid var(--ts-line);
+    border-radius: 5px;
+    color: var(--ts-accent-text);
+  }
+  .mw-status--live {
+    color: #fff;
+    background: var(--ts-camellia-deep);
+    border-color: transparent;
+  }
+  .mw-heading .ts-pill--live {
+    background: var(--ts-camellia-deep);
+    color: #fff;
+  }
+  .ts-watch-mobile .ts-watch-meta,
+  .ts-watch-mobile .ts-watch-main {
+    display: contents;
+  }
+  .ts-watch-mobile .ts-watch-player {
+    width: 100%;
+    flex: 0 1 auto;
+    border-radius: 0;
+    order: 0;
+  }
+  /* The "archive unavailable" note sits flush above the full-bleed player. */
+  .ts-watch-mobile .ts-watch-unavailable {
+    flex: none;
+    border-width: 0 0 1px 4px;
+    border-radius: 0;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .mw-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px 6px 12px;
+    border-bottom: 1px solid var(--ts-line);
+    background: var(--ts-bg-2);
+    flex: none;
+    min-height: 60px;
+  }
+  .mw-bar > .mw-size-toggle {
+    font-size: 0;
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    flex: none;
+  }
+  .mw-bar > .mw-size-toggle > span {
+    font-size: 22px;
+  }
+  .mw-info-toggle {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    background: transparent;
+    color: var(--ts-ink);
+    border: 0;
+    padding: 3px 4px;
+    min-height: 46px;
+    cursor: pointer;
+  }
+  .mw-info-toggle > span {
+    min-width: 0;
+    flex: 1;
+  }
+  .mw-info-toggle strong {
+    display: block;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+  }
+  .mw-info-toggle small {
+    display: block;
+    font-size: 11px;
+    color: var(--ts-ink-soft);
+    margin-top: 3px;
+  }
+  .mw-details,
+  .mw-extra-details {
+    display: none;
+  }
+  .ts-watch-mobile[data-mobile-info='open'] .mw-details {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    flex: 1 0 clamp(80px, 24dvh, 160px);
+    min-height: clamp(80px, 24dvh, 160px);
+  }
+  .ts-watch-mobile[data-mobile-info='open'] .mw-extra-details {
+    display: block;
+    margin-top: 4px;
+  }
+  .ts-watch-mobile .ts-watch-aside,
+  .ts-watch-mobile .ts-watch-extras {
+    display: contents;
+  }
+  .ts-watch-mobile .mw-panel {
+    display: none;
+    min-height: clamp(80px, 24dvh, 160px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px;
+    flex: 1 0 clamp(80px, 24dvh, 160px);
+  }
+  .ts-watch-mobile[data-mobile-panel='chat'] .mw-panel[data-panel='chat'],
+  .ts-watch-mobile[data-mobile-panel='comments']
+    .mw-panel[data-panel='comments'],
+  .ts-watch-mobile[data-mobile-panel='clips'] .mw-panel[data-panel='clips'],
+  .ts-watch-mobile[data-mobile-panel='monitor'] .mw-panel[data-panel='monitor'],
+  .ts-watch-mobile[data-mobile-panel='source'] .mw-panel[data-panel='source'] {
+    display: block;
+  }
+  .ts-watch-mobile[data-mobile-info='open'] .mw-panel[data-panel] {
+    display: none;
+  }
+  .mw-panel-content {
+    display: block;
+  }
+  .mw-panel-content:empty + .mw-empty {
+    display: block;
+    color: var(--ts-ink-soft);
+    font-size: 13px;
+    text-align: center;
+    padding: 35px 12px;
+  }
+  .ts-watch-mobile .mw-panel[data-panel='chat'] {
+    padding: 0;
+    overflow: hidden;
+  }
+  .mw-panel[data-panel='chat'] > .mw-panel-content {
+    height: 100%;
+  }
+  .ts-watch-mobile .ts-chat {
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .ts-watch-mobile .ts-chat-hl {
+    border: 0;
+    background: transparent;
+    margin: 0;
+    padding: 0;
+  }
+  .ts-watch-mobile .ts-chat-hl__body,
+  .ts-watch-mobile .ts-chat-hl__timeline,
+  .ts-watch-mobile .ts-chat-hl__events,
+  .ts-watch-mobile .ts-chat-hl__list {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .ts-watch-mobile .mw-discovery {
+    display: none;
+  }
+  .mw-tabs {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    padding: 5px 10px max(9px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--ts-line);
+    background: var(--ts-bg-2);
+  }
+  .mw-tabs > button {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 55px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--ts-ink-soft);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .mw-tabs > button[aria-pressed='true'] {
+    background: var(--ts-bg-3);
+    color: var(--ts-accent-text);
+  }
+  .ts-watch-mobile .ts-watch-ended {
+    margin: 0;
+    border-radius: 0;
+    flex: none;
+  }
+  .ts-watch-mobile .ts-watch-mv-suggest {
+    display: none;
+  }
+  .ts-watch-mobile .ts-watch-title {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+}
+@media (max-width: 767px) and (max-height: 500px) {
+  /* Reduce chrome on short screens; the flex budget applies at every height. */
+  #watch-shell.ts-watch-mobile > .mw-heading {
+    display: none;
+  }
+  #watch-shell.ts-watch-mobile .ts-watch-player {
+    max-height: 35dvh;
+  }
+  .mw-tabs > button {
+    min-height: 44px;
+  }
+}
+@media (min-width: 768px) {
+  .ts-watch-mobile > .mw-panel[data-panel='comments'] > .mw-panel-content {
+    display: block;
+    grid-column: 1;
+  }
+  .ts-watch-mobile .mw-discovery {
+    display: contents;
+  }
+}
+
+@media (max-width: 767px) {
+  .mw-size-toggle {
+    display: grid;
+    place-items: center;
+    color: var(--ts-ink-soft);
+    cursor: pointer;
+  }
+  .ts-watch-mobile .mw-details p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .ts-watch-mobile .ts-watch-channelrow {
+    gap: 8px;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .ts-watch-mobile .ts-watch-channel {
+    min-width: 0;
+    gap: 8px;
+  }
+  .ts-watch-mobile .ts-watch-channel__avatar {
+    width: 30px;
+    height: 30px;
+  }
+  .ts-watch-mobile .ts-watch-channel__name {
+    font-size: 12px;
+  }
+  .ts-watch-mobile .ts-watch-channel__sub {
+    font-size: 10px;
+  }
+  .ts-watch-mobile .ts-watch-actions {
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .ts-watch-mobile .mw-icon-action {
+    padding: 0;
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ts-bg-3);
+    color: var(--ts-ink);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ts-ink) 6%, transparent);
+    transition:
+      background 150ms,
+      color 150ms,
+      transform 150ms;
+  }
+  .ts-watch-mobile .mw-icon-action:hover {
+    background: color-mix(in srgb, var(--ts-accent) 15%, var(--ts-bg-3));
+    color: var(--ts-accent-text);
+  }
+  .ts-watch-mobile .mw-icon-action:active {
+    transform: scale(0.94);
+  }
+  .ts-watch-mobile .mw-icon-action:focus-visible {
+    outline: 2px solid var(--ts-accent-text);
+    outline-offset: 3px;
+  }
+  .ts-watch-mobile .mw-icon-action[data-copied] {
+    background: color-mix(in srgb, #4ade80 15%, var(--ts-bg-3));
+    color: #4ade80;
+  }
+  .ts-watch-mobile .mw-icon-action > span[aria-hidden] {
+    font-size: 17px;
+  }
+  .ts-watch-mobile .mw-action-label {
+    display: none;
+  }
+  .ts-watch-mobile .ts-watch-desc {
+    margin-top: 8px;
+    border-top: 1px solid var(--ts-line);
+    padding-top: 12px;
+  }
+  .ts-watch-mobile .ts-watch-desc__body {
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .ts-watch-mobile .ts-watch-subs:not(.ts-watch-subs--floating) {
+    flex: none;
+    border-radius: 0;
+    border-width: 0 0 1px;
+    padding: 7px 8px;
+    gap: 6px;
+  }
+  .ts-watch-mobile
+    .ts-watch-subs:not(.ts-watch-subs--floating)
+    .ts-watch-subs__controls {
+    max-width: 80px;
+  }
+  .ts-watch-mobile .ts-chat-hl__tabs {
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .ts-watch-mobile .ts-chat-hl__tab {
+    padding: 10px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .ts-watch-mobile .ts-chat-hl__tab-count {
+    font-size: 10px;
+    padding: 0 4px;
+  }
+  .mw-monitor-collabs > p {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ts-ink-soft);
+    margin: 12px 0;
+  }
+  .mw-monitor-collabs .ts-watch-collabs {
+    display: block;
+  }
+  .mw-monitor-collabs .ts-watch-collabs__label {
+    display: none;
+  }
+  .mw-monitor-collabs .ts-watch-collabs__list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mw-monitor-collabs .ts-watch-collabs__item {
+    width: 100%;
+    max-width: none;
+  }
+  .mw-monitor-collabs .ts-watch-collabs__link,
+  .mw-monitor-collabs .ts-watch-collabs__plain {
+    padding: 12px;
+    min-height: 52px;
+    width: 100%;
+  }
+  /* Shorts are identified from existing clip metadata. Keep one embedded player. */
+  .ts-watch-mobile[data-short-player='portrait'] .ts-watch-player {
+    height: 54dvh;
+    aspect-ratio: auto;
+    display: flex;
+    justify-content: center;
+  }
+  .ts-watch-mobile[data-short-player='portrait']
+    .ts-watch-player
+    > .ts-mv-surface:not(.is-active) {
+    height: 100%;
+    width: auto;
+    aspect-ratio: 9/16;
+    max-width: 100%;
+  }
+  .ts-watch-mobile[data-short-player='compact'] .ts-watch-player {
+    height: auto;
+    aspect-ratio: 16/9;
+  }
+}
+@media (max-width: 767px) and (max-height: 650px) {
+  .ts-watch-mobile[data-short-player='portrait'] .ts-watch-player {
+    height: 35svh;
+  }
+  .ts-watch-mobile[data-short-player='portrait']
+    .ts-watch-player
+    > .ts-mv-surface:not(.is-active) {
+    width: 100%;
+    aspect-ratio: 16/9;
+  }
+}
+
+@media (max-width: 767px) {
+  .ts-watch-mobile .mw-details > * {
+    flex-shrink: 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .ts-watch-mobile .mw-details .ts-watch-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 767px) {
+  .ts-watch-mobile
+    .mw-panel[data-panel='comments']
+    > .mw-panel-content
+    > section {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  /* Tighten the VOD collapsed-comments state so the panel does not stretch into
+     an awkward 450px empty void below a top-pinned reveal button. */
+  .ts-watch-mobile[data-mobile-panel='comments'][data-mobile-info='closed']
+    .mw-panel[data-panel='comments']:has([data-comments-state='collapsed']) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 16px 14px;
+  }
+  .ts-watch-mobile
+    .mw-panel[data-panel='comments']
+    section[data-comments-state='collapsed'] {
+    padding: 14px;
+    border: 1px solid var(--ts-line);
+    border-radius: 12px;
+    background: var(--ts-bg-2);
+  }
+}
+
+/* Compact mobile clip rows: keep the title, clipper, date and existing actions. */
+@media (max-width: 767px) {
+  .ts-watch-mobile .ts-watch-clips {
+    margin-top: 0;
+  }
+  .ts-watch-mobile .ts-watch-clips__list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .ts-watch-mobile .ts-watch-clips__list .ts-clip-card {
+    display: grid;
+    grid-template-columns: clamp(92px, 28vw, 112px) minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    padding: 9px 0;
+    border: 0;
+    border-bottom: 1px solid var(--ts-line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .ts-watch-mobile .ts-watch-clips__list .ts-clip-card:hover {
+    transform: none;
+  }
+  .ts-watch-mobile .ts-watch-clips__list .ts-cs-card__thumb {
+    border: 0;
+    border-radius: 6px;
+  }
+  .ts-watch-mobile .ts-watch-clips__list .ts-cs-card__body {
+    min-width: 0;
+    padding: 0;
+    display: block;
+  }
+  .ts-watch-mobile .ts-watch-clips__list .ts-cs-card__avatar,
+  .ts-watch-mobile .ts-watch-clips__list .ts-cs-card__avatar-fallback {
+    display: none;
+  }
+  .ts-watch-mobile .ts-watch-clips__list .ts-cs-card__text {
+    position: relative;
+    gap: 2px;
+  }
+  .ts-watch-mobile .ts-watch-clips__list .ts-cs-card__title {
+    font-size: 12px;
+    line-height: 1.4;
+    text-wrap: wrap;
+  }
+  .ts-watch-mobile .ts-watch-clips__list .ts-clip-card__meta {
+    margin-top: 1px;
+  }
+  .ts-watch-mobile .ts-watch-clips__list .ts-clip-card__clipper,
+  .ts-watch-mobile .ts-watch-clips__list .ts-clip-card__date {
+    font-size: 10px;
+    line-height: 1.4;
+  }
+  .ts-watch-mobile .ts-watch-clips__list .ts-clip-card__short {
+    top: 4px;
+    left: 4px;
+    padding: 1px 4px;
+    font-size: 8px;
+    letter-spacing: 0.02em;
+  }
+  .ts-watch-mobile .ts-watch-clips__list .ts-cs-card__duration {
+    bottom: 4px;
+    right: 4px;
+    padding: 1px 3px;
+    font-size: 9px;
+  }
+  .ts-watch-mobile
+    .ts-watch-clips__list
+    .ts-cs-card__text:has(.ts-clip-card__actions) {
+    padding-right: 32px;
+  }
+  .ts-watch-mobile .ts-watch-clips__list .ts-clip-card__actions {
+    position: absolute;
+    right: 0;
+    top: 0;
+    margin: 0;
+  }
+  .ts-watch-mobile .ts-watch-clips__list .ts-clip-card__menu-btn {
+    margin: 0;
+    min-width: 32px;
+    min-height: 44px;
+  }
+  .ts-watch-mobile .mw-panel[data-panel='clips'] .ts-watch-related a {
+    grid-template-columns: clamp(92px, 28vw, 112px) minmax(0, 1fr);
+    gap: 10px;
+    padding: 9px 0;
+  }
+  .ts-watch-mobile .mw-panel[data-panel='clips'] .ts-watch-related-title {
+    font-size: 12px;
+  }
+  .ts-watch-mobile .mw-panel[data-panel='clips'] .ts-watch-related-meta {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Live controls share the middle bar; the native chat gets the full lower viewport. */
+  .mw-live-tabs {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 13px;
+    background: var(--ts-bg);
+  }
+  .mw-live-tabs > button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 44px;
+    min-height: 44px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ts-ink-soft);
+    font: inherit;
+    font-size: 9px;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+  .mw-live-tabs > button[aria-pressed='true'] {
+    background: var(--ts-bg-3);
+    color: var(--ts-accent-text);
+    box-shadow: 0 1px 3px #0002;
+  }
+  .mw-live-tabs > button:focus-visible {
+    outline: 2px solid var(--ts-accent-text);
+    outline-offset: 2px;
+  }
+  .ts-watch-mobile .mw-panel[data-panel='chat'] {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .ts-watch-mobile .mw-panel[data-panel='chat'] > .mw-panel-content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+  }
+  #watch-shell.ts-watch-mobile.chat-collapsed .ts-chat {
+    display: flex;
+  }
+  .ts-watch-mobile .mw-panel[data-panel='chat'] .ts-chat {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+  }
+  .ts-watch-mobile .mw-panel[data-panel='chat'] .ts-chat-bodies {
+    overflow: hidden;
+  }
+  .ts-watch-mobile .mw-panel[data-panel='chat'] .ts-chat-iframe:not([hidden]) {
+    display: block;
+    height: 100%;
+    min-height: 0;
+    width: 100%;
+    flex: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-watch-mobile .mw-icon-action {
+    transition: none;
+  }
+}
+
+.mw-status-slot {
+  margin-left: auto;
+  white-space: nowrap;
+}
+@media (min-width: 768px) {
+  /* The original theater selector used direct section children. Panel wrappers
+     must not expose monitor/discovery or comments in the focused desktop view. */
+  body.theater-mode .ts-watch-mobile .mw-panel:not([data-panel='chat']),
+  body.theater-mode .ts-watch-mobile .mw-discovery {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  /* Desktop theater/chat preferences can survive a resize or another visit.
+     Mobile owns its viewport and panel selection without clearing those prefs. */
+  body.theater-mode #watch-shell.ts-watch-mobile {
+    height: 100dvh;
+    display: flex;
+  }
+  body.theater-mode #watch-shell.ts-watch-mobile .ts-watch-meta,
+  body.theater-mode #watch-shell.ts-watch-mobile .ts-watch-aside,
+  body.theater-mode #watch-shell.ts-watch-mobile .ts-watch-extras {
+    display: contents;
+  }
+  body.theater-mode
+    #watch-shell.ts-watch-mobile:not([data-short-player='portrait'])
+    .ts-watch-player {
+    flex: 0 1 auto;
+    height: auto;
+    aspect-ratio: 16/9;
+  }
+  body.theater-mode #watch-shell.ts-watch-mobile .ts-watch-title {
+    display: block;
+  }
+  body.theater-mode #watch-shell.ts-watch-mobile .ts-watch-pills,
+  body.theater-mode #watch-shell.ts-watch-mobile .ts-watch-metaline,
+  body.theater-mode #watch-shell.ts-watch-mobile .ts-watch-channel,
+  body.theater-mode #watch-shell.ts-watch-mobile .ts-watch-actions {
+    display: flex;
+  }
+  #watch-shell.ts-watch-mobile .ts-watch-player:has(.ts-mv-surface.is-active) {
+    height: 40dvh;
+    flex: 0 1 auto;
+  }
+  /* Let the player absorb shortages after the actual heading, subtitles, bar,
+     banner and safe-area tabs are measured by flex layout. Panel space stays
+     usable across every mobile height, including either side of 500px.
+     Keep native playback controls usable when enlarged captions exceed the
+     viewport: the shell scrolls before the player can disappear. */
+  #watch-shell.ts-watch-mobile .ts-watch-player {
+    flex: 0 1 auto;
+    min-height: 112px;
+  }
+}
+
+/* Stream details on mobile: title, then the facts line, then the channel on
+   its own line, then every action (notes, chat theme, platform, share) in
+   one swipeable row. The heading already shows live status. */
+@media (max-width: 767px) {
+  .ts-watch-mobile .mw-details > .ts-watch-titlerow { order: -2; }
+  .ts-watch-mobile .mw-details > .ts-watch-metaline { order: -1; }
+  .ts-watch-mobile .ts-watch-metaline { font-size: 12.5px; }
+  .ts-watch-mobile .ts-watch-metaline > .ts-pill { display: none; }
+  .ts-watch-mobile .ts-watch-channelrow:has(.ts-watch-actions--stream) { flex-wrap: wrap; }
+  .ts-watch-mobile .ts-watch-channelrow:has(.ts-watch-actions--stream) > .ts-watch-channel { flex: 1 1 100%; }
+  .ts-watch-mobile .ts-watch-channelrow:has(.ts-watch-actions--stream) .ts-watch-channel > div { min-width: 0; }
+  .ts-watch-mobile .ts-watch-channelrow:has(.ts-watch-actions--stream) :is(.ts-watch-channel__name, .ts-watch-channel__sub) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ts-watch-mobile .ts-watch-actions--stream {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    margin-inline: 0;
+    padding-inline: 0;
+    gap: 8px;
+  }
+  .ts-watch-mobile .ts-watch-actions--stream > * { flex: none; }
+  /* Same 44px touch target as the other watch actions on mobile. */
+  .ts-watch-mobile .ts-watch-actions--stream :is(.ts-watch-action, .ts-watch-action-group) {
+    height: 44px;
+  }
+  .ts-watch-mobile .ts-watch-actions--stream .ts-watch-action { padding: 0 0.85rem; }
+  /* Demote zero-usage Notes below the primary mobile actions so Share and
+     Chat Theme stay fully visible without clipping at 390px. */
+  .ts-watch-mobile .ts-watch-actions--stream > .ts-watch-notes-slot {
+    order: 10;
+    flex: 1 0 100%;
+  }
+  .ts-watch-mobile .ts-watch-actions--stream > .ts-watch-notes-slot .ts-watch-action {
+    height: 40px;
+    padding: 0 0.75rem;
+    font-size: 0.75rem;
+    color: var(--ts-ink-soft);
+    background: transparent;
+    border-color: var(--ts-line);
+  }
+  .ts-watch-actions--stream .ts-watch-mobile-only { display: inline-flex !important; }
+  /* Collapsing chat is a desktop rail preference; mobile switches panels
+     with its own tabs, so a stored collapse must not blank the chat tab. */
+  #watch-shell.ts-watch-mobile.chat-collapsed .ts-chat { display: flex; }
+  .ts-watch-mobile :is(.ts-chat-restore, .ts-chat-bar) { display: none; }
+  /* Resizing an active multi-view keeps its chats. Preserve their split
+     control while theme lives in details and collapse uses the panel tabs. */
+  .ts-watch-mobile .ts-chat-bar:has(.ts-chat-split-toggle) {
+    display: flex;
+    height: 44px;
+  }
+  .ts-watch-mobile .ts-chat-bar__btn:not(.ts-chat-split-toggle) { display: none; }
+  .ts-watch-mobile .ts-chat-split-toggle { width: 44px; height: 44px; }
+}

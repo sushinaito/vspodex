@@ -1,0 +1,183 @@
+/*
+ * Signed-out /favorites surface (`_anon-favorites-client.tsx`).
+ * Mirrors app/(account)/playlist/playlist-anon.css using existing design tokens.
+ */
+
+.ts-fav-anon {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ts-fav-anon__nudge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--ts-accent) 28%, var(--ts-line));
+  border-radius: 12px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ts-accent) 12%, transparent),
+    transparent 70%
+  );
+}
+
+.ts-fav-anon__nudge-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  color: var(--ts-accent);
+  background: color-mix(in srgb, var(--ts-accent) 16%, transparent);
+}
+
+.ts-fav-anon__nudge-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--ts-ink);
+}
+
+.ts-fav-anon__nudge .ts-btn {
+  flex: 0 0 auto;
+}
+
+.ts-fav-anon__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 36px 20px;
+  border: 1px solid var(--ts-line);
+  border-radius: 16px;
+  background: var(--ts-bg-2);
+}
+
+.ts-fav-anon__empty h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ts-ink);
+}
+
+.ts-fav-anon__empty p {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 0.85rem;
+  color: var(--ts-ink-soft);
+}
+
+.ts-fav-anon__skeleton {
+  height: 120px;
+  border-radius: 14px;
+  border: 1px solid var(--ts-line);
+  background: var(--ts-bg-2);
+  opacity: 0.65;
+}
+
+.ts-fav-anon__section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ts-ink);
+}
+
+.ts-fav-anon__count {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ts-ink-mute);
+}
+
+.ts-fav-anon__live-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.ts-fav-anon__live-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--ts-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--ts-bg-2);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.ts-fav-anon__live-card:hover {
+  border-color: color-mix(in srgb, var(--ts-accent) 45%, var(--ts-line));
+  transform: translateY(-1px);
+}
+
+.ts-fav-anon__live-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--ts-bg-3);
+  overflow: hidden;
+}
+
+.ts-fav-anon__live-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ts-fav-anon__live-badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(12, 13, 18, 0.84);
+  color: #f8fafc;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.ts-fav-anon__live-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+}
+
+.ts-fav-anon__live-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ts-ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ts-fav-anon__live-chan {
+  font-size: 0.76rem;
+  color: var(--ts-ink-soft);
+}
+
+.ts-fav-anon__hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ts-ink-mute);
+}
+
+@media (max-width: 640px) {
+  .ts-fav-anon__nudge {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,368 @@
+/* 切り抜き / clips.
+   Reuses the shared surface tokens and the .ts-segmented / .ts-game-chip
+   controls from globals.css so the clips tab reads as part of the same
+   console rather than a bolted-on section. */
+
+.ts-clips:not(.ts-cs-main) {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 4rem;
+}
+
+.ts-clips__head {
+  margin-bottom: 1rem;
+}
+
+.ts-clips__title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ts-ink);
+  margin: 0;
+}
+
+.ts-clips__empty a { color: var(--ts-accent-text); text-decoration: underline; }
+
+.ts-clips__favtoggle {
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 0.38rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ts-ink-soft);
+  background: var(--ts-bg-3);
+  border: 1px solid var(--ts-line);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+.ts-clips__favtoggle:hover { color: var(--ts-ink); border-color: var(--ts-line-strong); }
+.ts-clips__favtoggle.is-on {
+  color: var(--ts-accent-on);
+  background: var(--ts-accent);
+  border-color: var(--ts-accent);
+}
+
+/* Same track sizing as the console grid the archive uses, so a clips page and
+   an archive page put the same number of cards on a row. */
+.ts-clips__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.ts-clips__empty {
+  padding: 2.5rem 0;
+  text-align: center;
+  color: var(--ts-ink-mute-text);
+  font-size: 0.8rem;
+}
+
+.ts-clips__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 1.75rem;
+}
+.ts-clips__page-label {
+  font-size: 0.78rem;
+  color: var(--ts-ink-mute-text);
+}
+
+.ts-clips__gear-value {
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* ── Card ──────────────────────────────────────────────────────────────
+   The card itself is `.ts-cs-card` from globals.css — the same component the
+   channel archive grid renders. Only clip-specific additions live here. */
+
+.ts-clip-card[data-pending] { opacity: 0.6; pointer-events: none; }
+
+/* Sits where a game chip would on a stream card. Shorts keep the standard
+   16:9 frame; this badge carries the format instead, so card heights stay
+   uniform across the grid. */
+.ts-clip-card__short {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: var(--ts-camellia-deep);
+  border-radius: 4px;
+}
+
+.ts-clip-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  margin-top: 0.15rem;
+}
+.ts-clip-card__clipper {
+  font-size: 0.72rem;
+  color: var(--ts-ink-soft);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Shrinks so the date is never pushed out of the row; the date is short and
+     fixed-width-ish, the channel name is not. */
+  min-width: 0;
+  flex: 0 1 auto;
+}
+/* Second meta line, now the date alone — it shared this row with a view count
+   until that feature was dropped. Kept separate from .ts-clip-card__meta
+   because the clipper needs the full card width to itself: at five columns the
+   card is ~215px and a shared row ellipsed the channel name to a few
+   characters. */
+.ts-clip-card__stats {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.ts-clip-card__date {
+  font-size: 0.72rem;
+  color: var(--ts-ink-mute-text);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.ts-clip-card__clipper:hover { color: var(--ts-accent); }
+
+/* ── Clip channel page ────────────────────────────────────────────────── */
+
+.ts-clipch__head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.ts-clipch__avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+  background: var(--ts-bg-3);
+}
+.ts-clipch__avatar--empty {
+  display: inline-grid;
+  place-items: center;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--ts-ink-soft);
+}
+.ts-clipch__meta { min-width: 0; }
+.ts-clipch__sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ts-ink-mute-text);
+}
+.ts-clipch__external {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.76rem;
+  color: var(--ts-accent-text);
+  text-decoration: none;
+}
+.ts-clipch__external:hover { text-decoration: underline; }
+
+.ts-clip__talent {
+  padding: 0.08rem 0.38rem;
+  font-size: 0.66rem;
+  color: var(--ts-ink-soft);
+  background: var(--ts-bg-3);
+  border-radius: 999px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ts-clip__talent:hover { color: var(--ts-ink); }
+
+/* The ⋮ trigger sits bottom-right of the card body, YouTube-style. The menu
+   itself is portalled to <body> — .ts-cs-card is overflow:hidden AND applies a
+   transform on hover, which makes it a containing block, so an in-card menu is
+   clipped exactly when it's open. See clip-card.tsx. */
+.ts-clip-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 0.35rem;
+}
+.ts-clip-card__menu-btn { margin-right: -4px; }
+
+.ts-clip-menu {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem;
+  background: var(--ts-bg-glass);
+  border: 1px solid var(--ts-line-strong);
+  border-radius: 10px;
+  box-shadow: var(--ts-shadow-card);
+  backdrop-filter: blur(12px);
+}
+.ts-clip-menu button,
+.ts-clip-menu a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  font-size: 0.78rem;
+  text-align: left;
+  color: var(--ts-ink-soft);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ts-clip-menu button:hover,
+.ts-clip-menu a:hover { color: var(--ts-ink); background: var(--ts-bg-row-hover); }
+.ts-clip__act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--ts-ink-mute-text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease;
+}
+.ts-clip__act:hover { color: var(--ts-ink); background: var(--ts-bg-3); }
+.ts-clip__act.is-on { color: var(--ts-fav-accent); }
+
+/* ── Watch-page panel ─────────────────────────────────────────────────── */
+
+.ts-watch-clips { margin-top: 1rem; }
+
+.ts-watch-clips__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+.ts-watch-clips__title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ts-ink);
+}
+
+/* The gear sits where the clip count used to, so it has to read as a small
+   piece of header furniture rather than a page-level control: no bottom
+   margin, and a pill sized against the 0.9rem title beside it. */
+.ts-watch-clips__head .ts-arc-filter { margin-bottom: 0; flex: 0 1 auto; min-width: 0; }
+.ts-watch-clips__head .ts-arc-filter__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  padding: 0.22rem 0.5rem;
+  font: inherit;
+  font-size: 0.72rem;
+  color: var(--ts-ink-mute-text);
+  background: var(--ts-bg-3);
+  border: 1px solid var(--ts-line);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+.ts-watch-clips__head .ts-arc-filter__btn:hover {
+  color: var(--ts-ink);
+  border-color: var(--ts-line-strong);
+}
+.ts-watch-clips__head .ts-arc-filter__btn:focus-visible {
+  outline: 2px solid var(--ts-accent);
+  outline-offset: 2px;
+}
+.ts-watch-clips__head .ts-arc-filter__btn.is-active {
+  color: var(--ts-accent);
+  border-color: var(--ts-accent);
+}
+.ts-watch-clips__head .ts-clips__gear-value {
+  font-size: 0.72rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Right-anchored: the trigger hugs the panel's right edge, so a left-anchored
+   popup would hang off the column. */
+.ts-watch-clips__head .ts-arc-filter__pop { left: auto; right: 0; }
+
+.ts-watch-clips__empty {
+  margin: 0;
+  padding: 0.9rem 0;
+  font-size: 0.78rem;
+  color: var(--ts-ink-mute-text);
+}
+
+.ts-watch-clips__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.7rem;
+  align-items: start;
+}
+.ts-watch-clips__more {
+  display: block;
+  width: 100%;
+  margin-top: 0.7rem;
+  padding: 0.55rem 0.75rem;
+  color: var(--ts-ink-soft);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 650;
+  background: var(--ts-bg-2);
+  border: 1px solid var(--ts-line);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+.ts-watch-clips__more:hover {
+  color: var(--ts-ink);
+  background: var(--ts-bg-3);
+  border-color: var(--ts-line-strong);
+}
+.ts-watch-clips__more:focus-visible {
+  outline: 2px solid var(--ts-accent);
+  outline-offset: 2px;
+}
+
+/* ── Clip watch page ──────────────────────────────────────────────────── */
+
+.ts-clipwatch__talents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 640px) {
+  .ts-clips:not(.ts-cs-main) { padding: 1rem 0.75rem 3rem; }
+  .ts-clips__grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.7rem; }
+  .ts-clips__favtoggle { min-height: 40px; display: inline-flex; align-items: center; }
+  .ts-clip__act { min-width: 40px; min-height: 40px; }
+
+  /* The stacking this block used to do was for "2,066 回視聴 · 1 時間前" on a
+     ~100px text block; with the view count gone the date fits on its own. Kept
+     as column so the row keeps its start alignment if anything joins it. */
+  .ts-clip-card__stats {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+}

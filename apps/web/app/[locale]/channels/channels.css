@@ -1,0 +1,366 @@
+/*
+ * Channel directory — the portrait wall.
+ *
+ * Scoped to this route (imported from page.tsx) so the shared design-system
+ * file stays untouched. Colours are design tokens (var(--ts-*)) which are
+ * already redefined under [data-theme='light'], so every rule below adapts to
+ * both themes without a per-theme variant.
+ *
+ * The `.ts-channel-*` card family this replaced has been removed from
+ * globals.css — nothing else referenced it.
+ */
+
+.ts-cw {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+}
+
+.ts-channel-view-tabs {
+  margin-bottom: 1rem;
+}
+
+.ts-chat-activity-state {
+  margin: 0.4rem 0 0;
+  padding: 2rem 1rem;
+  border: 1px solid var(--ts-line);
+  border-radius: 12px;
+  background: var(--ts-bg-glass);
+  color: var(--ts-ink-mute-text);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+/* Load-failed state: the message, then its Retry button. */
+.ts-chat-activity-state p {
+  margin: 0 0 0.75rem;
+}
+
+.ts-chat-activity {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* ── Toolbar ───────────────────────────────────────────────────────────── */
+
+.ts-cw-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 40px;
+}
+
+.ts-cw-toolbar__spacer {
+  flex: 1 1 auto;
+}
+
+/* Only rendered while a filter is on: at rest it would read "33 / 33". */
+.ts-cw-toolbar__count {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ts-ink-mute-text);
+  white-space: nowrap;
+}
+
+.ts-cw-chips {
+  display: inline-flex;
+  gap: 0.375rem;
+}
+
+/*
+ * Chip-shaped. The obvious on-state — `#fff` on `--ts-accent` — measures
+ * ~1.9:1 on the dark theme's default accent and ~1.6:1 on light, so the
+ * on-state is an accent TINT with `--ts-accent-text` for the label instead,
+ * which clears AA in both themes.
+ */
+.ts-cw-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.34rem 0.7rem;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ts-ink-soft);
+  background: var(--ts-bg-3);
+  border: 1px solid var(--ts-line);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+.ts-cw-chip:hover {
+  color: var(--ts-ink);
+  border-color: var(--ts-line-strong);
+}
+.ts-cw-chip:focus-visible {
+  outline: 2px solid var(--ts-accent-text);
+  outline-offset: 2px;
+}
+.ts-cw-chip.is-on {
+  color: var(--ts-accent-text);
+  background: var(--ts-accent-soft);
+  border-color: var(--ts-accent);
+}
+.ts-cw-chip__count {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--ts-ink-mute-text);
+}
+.ts-cw-chip.is-on .ts-cw-chip__count {
+  color: var(--ts-accent-text);
+}
+
+/* The dropdowns borrow `.ts-arc-filter`, which is laid out for a filter bar
+   with its own row. Inside this toolbar the row spacing comes from the flex
+   gap, and the on-state follows the chips above rather than the shared
+   white-on-accent. */
+.ts-cw-select.ts-arc-filter {
+  margin-bottom: 0;
+}
+.ts-cw-select .ts-arc-filter__trigger {
+  padding: 0.34rem 0.7rem;
+  font-size: 0.78rem;
+}
+.ts-cw-select .ts-arc-filter__trigger.is-on {
+  color: var(--ts-accent-text);
+  background: var(--ts-accent-soft);
+  border-color: var(--ts-accent);
+}
+.ts-cw-select .ts-arc-filter__label {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.ts-cw-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 236px;
+  flex: 0 0 auto;
+}
+
+.ts-cw-search__icon {
+  position: absolute;
+  left: 0.65rem;
+  display: inline-flex;
+  color: var(--ts-ink-soft);
+  pointer-events: none;
+}
+/* The shared input reserves 3rem on the right for a clear button this
+   surface doesn't render — the chips already clear the filters. */
+.ts-cw-search .ts-search-input {
+  height: 32px;
+  padding-right: 0.75rem;
+}
+
+/* ── Bands ─────────────────────────────────────────────────────────────── */
+
+.ts-cw-band {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ts-cw-band__head {
+  display: flex;
+  align-items: center;
+  gap: 0.56rem;
+  margin: 0;
+  min-height: 26px;
+}
+
+.ts-cw-band__label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ts-ink);
+}
+
+.ts-cw-band__count {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--ts-ink-mute-text);
+}
+
+.ts-cw-band__rule {
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--ts-line);
+}
+
+/* ── The wall ──────────────────────────────────────────────────────────── */
+
+.ts-cw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--cw-tile, 104px), 1fr));
+  gap: 1.5rem 0.875rem;
+  margin: 0;
+  padding: 0.25rem 0 0;
+  list-style: none;
+}
+
+.ts-cw-tile {
+  min-width: 0;
+}
+
+.ts-cw-tile__link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  text-align: center;
+  text-decoration: none;
+  color: inherit;
+}
+.ts-cw-tile__link:focus-visible {
+  outline: 2px solid var(--ts-accent-text);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+
+.ts-cw-tile__portrait {
+  position: relative;
+  width: min(var(--cw-portrait, 76px), 100%);
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  box-sizing: border-box;
+  background: var(--ts-bg-3);
+  /* The channel's own accent, so colour on this page reads as identity.
+     Camellia is reserved for live, below. */
+  border: 2px solid color-mix(in srgb, var(--row-accent, var(--ts-accent)) 60%, var(--ts-line));
+  transition: transform 160ms ease, border-color 160ms ease;
+}
+.ts-cw-tile__portrait.is-live {
+  border: 3px solid var(--ts-live);
+}
+.ts-cw-tile__link:hover .ts-cw-tile__portrait {
+  transform: translateY(-2px);
+}
+
+.ts-cw-tile__img,
+.ts-cw-tile__fallback {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.ts-cw-tile__fallback {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 700;
+  background: linear-gradient(140deg, var(--row-accent, var(--ts-accent)), var(--ts-bg-3));
+}
+
+.ts-cw-tile__live {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+  padding: 0.16rem 0.44rem;
+  border-radius: 999px;
+  background: var(--ts-camellia-deep);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ts-cw-tile__name {
+  max-width: 100%;
+  /* Three lines, not two: at tile width a JP/romaji pair ("白波らむね /
+     Shiranami Ramune") needs the third, and `word-break: keep-all` with
+     `overflow-wrap: anywhere` keeps CJK/katakana names like 英リサ intact
+     while still wrapping long unbroken Latin runs. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.28;
+  color: var(--ts-ink);
+  transition: color 160ms ease;
+}
+.ts-cw-tile__link:hover .ts-cw-tile__name {
+  color: var(--ts-accent-text);
+}
+
+/* ── Empty state ───────────────────────────────────────────────────────── */
+
+.ts-cw-empty__hint {
+  max-width: 22rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--ts-ink-mute-text);
+}
+
+.ts-cw-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 32px;
+  margin-top: 0.15rem;
+  padding: 0 0.875rem;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ts-accent-text);
+  background: var(--ts-accent-soft);
+  border: 1px solid var(--ts-accent);
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+.ts-cw-clear:hover {
+  background: color-mix(in srgb, var(--ts-accent) 26%, transparent);
+}
+.ts-cw-clear:focus-visible {
+  outline: 2px solid var(--ts-accent-text);
+  outline-offset: 2px;
+}
+
+/* ── Narrow ────────────────────────────────────────────────────────────── */
+
+@media (max-width: 720px) {
+  .ts-cw-toolbar {
+    flex-wrap: wrap;
+  }
+  .ts-cw-chip,
+  .ts-cw-select .ts-arc-filter__trigger {
+    min-height: 40px;
+  }
+  /* Row furniture for a single-line toolbar; once it wraps it only pushes
+     the controls apart. */
+  .ts-cw-toolbar__spacer {
+    display: none;
+  }
+  .ts-cw-search {
+    width: auto;
+    flex: 1 1 100%;
+  }
+  .ts-cw-grid {
+    --cw-tile: 76px;
+    --cw-portrait: 64px;
+    gap: 1.375rem 0.75rem;
+  }
+  .ts-cw-tile__name {
+    font-size: 0.66rem;
+  }
+}

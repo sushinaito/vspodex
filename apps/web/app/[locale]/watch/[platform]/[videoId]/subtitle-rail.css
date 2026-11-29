@@ -1,0 +1,114 @@
+/* The caption owns the width. Stored floating heights only set a minimum. */
+.ts-watch-subs:not(.ts-watch-subs--collapsed) {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 24px;
+  gap: 0;
+  padding: 12px 8px 24px;
+  border-radius: 6px;
+  min-height: calc(36px + max(14px, var(--subs-font-size, 18px)) * 2.9 + var(--subs-ja-reserve, 1) * max(11px, var(--subs-font-size, 18px) * .72) * 1.4);
+}
+.ts-watch-subs.ts-watch-subs--floating {
+  position: fixed;
+  max-height: calc(100dvh - 16px);
+  /* Only the physical viewport is a scroll limit, never the saved height. */
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.ts-watch-subs:not(.ts-watch-subs--collapsed) .ts-watch-subs__lines {
+  padding-inline: 30px;
+  justify-content: center;
+  overflow: visible;
+  max-height: none;
+  align-self: center;
+  gap: 4px;
+}
+.ts-watch-subs .ts-watch-subs__zh {
+  font-size: max(14px, calc(var(--subs-font-size, 18px) * var(--subs-fit, 1)));
+  line-height: 1.5;
+  text-wrap: balance;
+  line-break: strict;
+}
+/* Live subtitles: what the feed is doing, while no line is on screen. */
+.ts-watch-subs .ts-watch-subs__status {
+  font-size: max(13px, calc(var(--subs-font-size, 18px) * var(--subs-fit, 1) * .78));
+  font-weight: 400;
+  opacity: .72;
+}
+.ts-watch-subs .ts-watch-subs__ja {
+  font-size: max(11px, calc(var(--subs-font-size, 18px) * var(--subs-fit, 1) * .72));
+  line-height: 1.4;
+  opacity: .72;
+  text-wrap: balance;
+  line-break: strict;
+}
+.ts-watch-subs:not(.ts-watch-subs--collapsed) .ts-watch-subs__grip {
+  padding: 0;
+  justify-content: center;
+  background: transparent;
+  opacity: .38;
+}
+.ts-watch-subs .ts-watch-subs__controls {
+  position: absolute;
+  right: 8px;
+  top: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, 24px);
+  gap: 3px;
+  padding: 0;
+  opacity: .38;
+  transition: opacity .15s;
+}
+.ts-watch-subs .ts-watch-subs__icon {
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.ts-watch-subs:hover .ts-watch-subs__controls,
+.ts-watch-subs:focus-within .ts-watch-subs__controls,
+.ts-watch-subs:hover .ts-watch-subs__grip,
+.ts-watch-subs:focus-within .ts-watch-subs__grip { opacity: 1; }
+.ts-watch-subs__tag {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 9px var(--font-mono, monospace);
+  letter-spacing: .12em;
+  color: #b9bac4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ts-watch-subs__more { display: none; }
+.ts-subs-options-backdrop { align-items: flex-end; padding: 0; }
+.ts-subs-options {
+  width: 100%;
+  max-width: 640px;
+  border-radius: 18px 18px 0 0;
+  padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+}
+.ts-subs-options__head { display: flex; align-items: center; justify-content: space-between; }
+.ts-subs-options__head h2 { font-size: 14px; }
+.ts-subs-options__head button { border: 0; background: none; min-width: 44px; min-height: 44px; }
+.ts-subs-options__cue { display: grid; gap: 8px; margin: 12px 0; padding: 14px; border: 1px solid var(--ts-line); border-radius: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.ts-subs-options__cue span { color: var(--ts-ink-soft); font-size: 12px; }
+.ts-subs-options > button { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 48px; text-align: left; padding: 8px; border: 0; border-top: 1px solid var(--ts-line); background: none; font-size: 14px; cursor: pointer; }
+.ts-subs-options > button span { width: 24px; text-align: center; }
+.ts-subs-options button:focus-visible { outline: 2px solid var(--ts-accent); outline-offset: -2px; }
+.ts-subs-options button:disabled { opacity: .45; cursor: default; }
+@media (hover: none) {
+  .ts-watch-subs .ts-watch-subs__controls, .ts-watch-subs:not(.ts-watch-subs--collapsed) .ts-watch-subs__grip { opacity: 1; }
+}
+@media (max-width: 639px) {
+  .ts-watch-subs:not(.ts-watch-subs--collapsed) { grid-template-columns: 36px minmax(0, 1fr) 36px; padding-inline: 0; }
+  .ts-watch-subs:not(.ts-watch-subs--collapsed) .ts-watch-subs__lines { padding-inline: 2px; }
+  .ts-watch-subs .ts-watch-subs__controls { display: none; }
+  .ts-watch-subs__more { display: block; align-self: start; justify-self: center; width: 36px; min-height: 44px; background: #23242c; color: #f3f4f6; border: 0; border-radius: 6px; font-size: 22px; cursor: pointer; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-watch-subs .ts-watch-subs__controls { transition: none; }
+}

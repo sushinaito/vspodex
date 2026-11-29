@@ -1,0 +1,56 @@
+/* Browsing leads the music page. The persistent bar opens the larger player. */
+.picker :global(.ts-music-hero__inner) {
+  grid-template-columns: 112px minmax(0, 1fr) minmax(260px, 340px);
+  padding: 24px;
+  gap: 24px;
+}
+.picker :global(.ts-music-hero__art) { width: 112px; height: 112px; margin: 0; border-radius: 12px; }
+.picker :global(.ts-music-hero__meta) { min-block-size: 0; text-align: left; }
+.picker :global(.ts-music-hero__title) { font-size: clamp(1.15rem, 2.5vw, 1.6rem); margin: 6px 0 8px; }
+.picker :global(.ts-music-hero__channel),
+.picker :global(.ts-music-hero__chips) { justify-content: flex-start; }
+.picker :global(.ts-music-hero__controls) { min-block-size: 0; gap: 12px; }
+@media (max-width: 1200px) {
+  .picker :global(.ts-music-hero__inner) { grid-template-columns: 88px minmax(0, 1fr); padding: 18px; gap: 16px; }
+  .picker :global(.ts-music-hero__art) { width: 88px; height: 88px; }
+  .picker :global(.ts-music-hero__controls) { grid-column: 1 / -1; }
+  .picker :global(.ts-music-hero__transport) { justify-content: center; }
+}
+@media (max-width: 500px) {
+  .picker :global(.ts-music-hero__inner) { grid-template-columns: 72px minmax(0, 1fr); gap: 14px; padding: 14px; }
+  .picker :global(.ts-music-hero__art) { width: 72px; height: 72px; }
+  .picker :global(.ts-music-hero__title) { font-size: 1.12rem; }
+  .picker :global(.ts-music-hero__channel) { font-size: 0.8rem; }
+  .picker :global(.ts-music-hero__kicker) { font-size: 0.6rem; }
+}
+
+/* Way into /songs, right under the explore grid. */
+.songsLink { margin: 0; text-align: right; font-size: 0.82rem; }
+
+/* Desktop has one full transport in the footer; the page introduces the song. */
+@media (min-width: 1281px) {
+  .picker { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 24px; }
+  .picker > :global(.ts-music-hero) { grid-column: 1; grid-row: 1; }
+  .picker > :global(.ts-music-layout) { display: contents; }
+  .picker :global(.ts-music-layout__col) { grid-column: 1; grid-row: 2; }
+  .picker :global(.ts-music-layout > .ts-music-queue) { grid-column: 2; grid-row: 1 / 3; margin-top: 0; max-height: calc(100dvh - var(--ts-header-height) - var(--ts-music-player-h, 95px) - 48px); }
+}
+@media (min-width: 901px) {
+  .picker :global(.ts-music-hero__inner) {
+    grid-template-columns: 128px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    padding: 24px 28px;
+    gap: 16px 24px;
+  }
+  .picker :global(.ts-music-hero__art) { grid-column: 1; grid-row: 1 / 3; width: 128px; height: 128px; align-self: center; }
+  .picker :global(.ts-music-hero__meta) { grid-column: 2; grid-row: 1; align-self: end; }
+  .picker :global(.ts-music-hero__title) { font-size: clamp(1.4rem, 2.2vw, 2rem); margin: 6px 0 8px; }
+  .picker :global(.ts-music-hero__controls) { grid-column: 2; grid-row: 2; align-items: flex-start; align-self: start; }
+  .picker :global(.ts-music-hero__transport) { justify-content: flex-start; gap: 14px; }
+  .picker :global(.ts-music-hero__transport > :not(.ts-music-hero__playbtn):not(:first-child)),
+  .picker :global(.ts-music-hero__progress) { display: none; }
+  .picker :global(.ts-music-hero__playbtn) { order: -1; width: 40px; height: 40px; box-shadow: none; }
+  .picker :global(.ts-music-hero__playbtn svg) { width: 16px; height: 16px; }
+  .picker :global(.ts-music-hero__transport > .ts-music-hero__iconbtn:first-child) { display: flex; gap: 8px; width: auto; height: 36px; padding: 0 12px; border-color: var(--ts-line-strong); font-size: 0.75rem; }
+  .picker :global(.ts-music-hero__save-label) { display: inline; }
+}

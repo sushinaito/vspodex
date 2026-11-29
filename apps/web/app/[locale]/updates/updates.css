@@ -1,0 +1,285 @@
+.ts-updates {
+  max-width: 720px;
+  margin: 0 auto;
+  padding-bottom: 3rem;
+}
+
+.ts-updates__head {
+  margin-bottom: 2rem;
+}
+.ts-updates__head h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--ts-ink);
+}
+.ts-updates__head p {
+  margin: 0.35rem 0 0;
+  font-size: 0.88rem;
+  color: var(--ts-ink-soft);
+}
+
+.ts-updates__empty {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ts-ink-mute-text);
+}
+
+.ts-updates__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Date column + body, joined by a thin timeline rule. */
+.ts-updates__release {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 1.5rem;
+  scroll-margin-top: 5rem;
+}
+.ts-updates__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding-top: 0.2rem;
+  font-size: 0.8rem;
+  color: var(--ts-ink-mute-text);
+  font-variant-numeric: tabular-nums;
+}
+.ts-updates__latest {
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ts-accent) 16%, transparent);
+  color: var(--ts-accent-text);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.ts-updates__body {
+  position: relative;
+  padding: 0 0 2.25rem 1.5rem;
+  border-left: 1px solid var(--ts-line);
+}
+.ts-updates__release:last-child .ts-updates__body {
+  padding-bottom: 0;
+}
+.ts-updates__body::before {
+  content: '';
+  position: absolute;
+  top: 0.5rem;
+  left: -4.5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ts-bg);
+  border: 1.5px solid var(--ts-ink-mute);
+}
+.ts-updates__release:first-child .ts-updates__body::before {
+  border-color: var(--ts-accent);
+  background: var(--ts-accent);
+}
+
+.ts-updates__body ul {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ts-updates__item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--ts-ink-soft);
+}
+
+.ts-updates__tag {
+  flex: 0 0 4.5rem;
+  padding: 0.05rem 0;
+  border-radius: 4px;
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+}
+.ts-updates__tag--new {
+  background: color-mix(in srgb, var(--ts-accent) 16%, transparent);
+  color: var(--ts-accent-text);
+}
+.ts-updates__tag--improved {
+  background: color-mix(in srgb, #3aa0e0 15%, transparent);
+  color: color-mix(in srgb, #3aa0e0, var(--ts-ink) 25%);
+}
+.ts-updates__tag--fixed {
+  background: color-mix(in srgb, #3fb37f 15%, transparent);
+  color: color-mix(in srgb, #3fb37f, var(--ts-ink) 25%);
+}
+
+/* Extras (links, screenshots) sit under the item text, past the tag column. */
+.ts-updates__links,
+.ts-updates__compare {
+  margin-left: 5.1rem;
+}
+.ts-updates__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+}
+.ts-updates__links a::before {
+  content: '↗ ';
+  color: var(--ts-ink-mute);
+}
+
+/* Before / after, side by side at equal width so the eye can flick across. */
+.ts-updates__compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  margin-bottom: 0.4rem;
+}
+.ts-updates__compare figure {
+  margin: 0;
+}
+.ts-updates__compare a {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--ts-line);
+  border-radius: 6px;
+  background: var(--ts-bg-2);
+  transition: border-color 160ms ease;
+}
+.ts-updates__compare a:hover {
+  border-color: var(--ts-accent);
+}
+.ts-updates__compare a:focus-visible {
+  outline: 2px solid var(--ts-accent);
+  outline-offset: 2px;
+}
+.ts-updates__compare img {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* Screenshots are cropped to 8:5; reserving the box keeps lazy images
+     from collapsing to zero height before they load. */
+  aspect-ratio: 8 / 5;
+  object-fit: cover;
+  object-position: top;
+}
+.ts-updates__compare figcaption {
+  margin-top: 0.3rem;
+  font-size: 0.72rem;
+  color: var(--ts-ink-mute-text);
+}
+
+/* Popup viewer: one screenshot at a time, flipped with Before/After. */
+.ts-updates__lightbox {
+  width: min(1200px, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--ts-line-strong);
+  border-radius: 10px;
+  background: var(--ts-bg-2);
+  color: var(--ts-ink);
+  overflow: hidden;
+}
+.ts-updates__lightbox::backdrop {
+  background: rgb(0 0 0 / 0.7);
+}
+.ts-updates__lightbox[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ts-updates__lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--ts-line);
+}
+.ts-updates__lightbox-toggle {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--ts-bg-3);
+}
+.ts-updates__lightbox-toggle button,
+.ts-updates__lightbox-close {
+  border: 0;
+  background: transparent;
+  color: var(--ts-ink-soft);
+  font: inherit;
+  cursor: pointer;
+}
+.ts-updates__lightbox-toggle button {
+  padding: 0.25rem 0.8rem;
+  border-radius: 5px;
+  font-size: 0.8rem;
+}
+.ts-updates__lightbox-toggle button[aria-pressed='true'] {
+  background: var(--ts-bg-2);
+  color: var(--ts-ink);
+  box-shadow: 0 0 0 1px var(--ts-line-strong);
+}
+.ts-updates__lightbox-close {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 6px;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.ts-updates__lightbox-close:hover,
+.ts-updates__lightbox-toggle button:hover {
+  color: var(--ts-ink);
+}
+/* Touch: the bar has room, so the controls simply grow to 40px+. */
+@media (pointer: coarse) {
+  .ts-updates__lightbox-close {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .ts-updates__lightbox-toggle button {
+    min-height: 2.5rem;
+    min-width: 2.5rem;
+  }
+}
+.ts-updates__lightbox :focus-visible {
+  outline: 2px solid var(--ts-accent);
+  outline-offset: 1px;
+}
+.ts-updates__lightbox > img {
+  display: block;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+@media (max-width: 640px) {
+  .ts-updates__release {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  /* Stacked: the date joins the timeline rule so it stays unbroken. */
+  .ts-updates__meta {
+    flex-direction: row;
+    align-items: center;
+    padding: 0 0 0.6rem 1.5rem;
+    border-left: 1px solid var(--ts-line);
+  }
+  .ts-updates__release:first-child .ts-updates__meta {
+    border-left-color: transparent;
+  }
+  .ts-updates__links,
+  .ts-updates__compare {
+    margin-left: 0;
+  }
+}

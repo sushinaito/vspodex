@@ -1,0 +1,195 @@
+/*
+ * Songs catalog page (/songs). New ts-songs-* family. The page now lives in
+ * the ConsolePageShell, so the title/sub come from the shell header and these
+ * styles own only the search bar, card grid, and pager. Interactive accents
+ * use var(--ts-accent) (steel blue) to match every other card in the app —
+ * Status colours stay reserved for live badges. Tokens, lines, radii
+ * mirror the rest of the console.
+ */
+
+/* ---- Search bar ---- */
+.ts-songs-search {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.ts-songs-search__input {
+  width: 100%;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.9rem;
+  color: var(--ts-ink);
+  background: var(--ts-bg-2);
+  border: 1px solid var(--ts-line);
+  border-radius: 10px;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.ts-songs-search__input::placeholder {
+  color: var(--ts-ink-mute-text);
+}
+.ts-songs-search__input:focus {
+  outline: none;
+  border-color: var(--ts-accent);
+  background: var(--ts-bg);
+}
+.ts-songs-search__clear {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.85rem;
+  color: var(--ts-ink-soft);
+  border: 1px solid var(--ts-line);
+  border-radius: 8px;
+  background: var(--ts-bg-2);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+.ts-songs-search__clear:hover {
+  border-color: var(--ts-line-strong);
+  color: var(--ts-ink);
+  background: var(--ts-bg-3);
+}
+
+/* ---- Empty state ---- */
+.ts-songs-empty {
+  padding: 3rem 1.5rem;
+  text-align: center;
+  font-size: 0.88rem;
+  color: var(--ts-ink-soft);
+  border: 1px dashed var(--ts-line-strong);
+  border-radius: 12px;
+  background: var(--ts-bg-2);
+}
+
+/* ---- Card grid ---- */
+.ts-songs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ts-songs-card {
+  display: block;
+  height: 100%;
+  padding: 1rem;
+  border: 1px solid var(--ts-line);
+  border-radius: 12px;
+  background: var(--ts-bg-2);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+.ts-songs-card:hover {
+  border-color: var(--ts-accent);
+  background: var(--ts-bg-3);
+  transform: translateY(-1px);
+}
+.ts-songs-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.ts-songs-card__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ts-ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ts-songs-card:hover .ts-songs-card__title {
+  color: var(--ts-accent);
+}
+.ts-songs-card__count {
+  flex-shrink: 0;
+  padding: 0.1rem 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ts-ink-soft);
+  background: var(--ts-bg-3);
+  border-radius: 6px;
+  font-feature-settings: 'tnum';
+}
+.ts-songs-card__romanized {
+  margin: 0.2rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ts-ink-soft);
+}
+.ts-songs-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+  font-size: 0.76rem;
+  color: var(--ts-ink-mute-text);
+}
+.ts-songs-card__type {
+  padding: 0.1rem 0.4rem;
+  font-family: var(--font-mono);
+  color: var(--ts-ink-soft);
+  background: var(--ts-bg-3);
+  border-radius: 6px;
+}
+/* VSpo-original marker follows the accent — it is a brand tag, not an interactive
+   accent, so it's exempt from the steel-blue rule. */
+.ts-songs-card__vspo {
+  padding: 0.1rem 0.4rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--ts-accent-text);
+  background: color-mix(in srgb, var(--ts-accent), transparent 88%);
+  border-radius: 6px;
+}
+.ts-songs-card__artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* ---- Pager ---- */
+.ts-songs-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.5rem;
+  font-size: 0.85rem;
+}
+.ts-songs-pager__pos {
+  color: var(--ts-ink-mute-text);
+  font-feature-settings: 'tnum';
+}
+.ts-songs-pager__nav {
+  display: flex;
+  gap: 0.5rem;
+}
+.ts-songs-pager__link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 0.8rem;
+  color: var(--ts-ink);
+  border: 1px solid var(--ts-line);
+  border-radius: 8px;
+  background: var(--ts-bg-2);
+  text-decoration: none;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+.ts-songs-pager__link:hover {
+  border-color: var(--ts-accent);
+  color: var(--ts-accent);
+  background: var(--ts-bg-3);
+}
+
+@media (max-width: 560px) {
+  .ts-songs-grid {
+    grid-template-columns: 1fr;
+  }
+}

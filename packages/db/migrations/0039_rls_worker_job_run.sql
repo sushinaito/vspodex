@@ -1,0 +1,38 @@
+-- Enable RLS (deny-all, no policies) on worker_job_run — the one public table
+-- created after 0030 that never had RLS turned on.
+--
+-- Flagged by the Supabase security linter as `rls_disabled_in_public` (ERROR)
+-- and mailed out as a Critical advisory on 2026-08-17. Verified against prod
+-- before applying: `anon` — whose key ships in the JS bundle of every page —
+-- holds SELECT/INSERT/UPDATE/DELETE on this table (Supabase's default grant to
+-- anon+authenticated on public), and with RLS off nothing stood in front of
+-- them. `set local role anon; select count(*) from worker_job_run` returned
+-- all 2 rows. The exposure was therefore read *and* write, not read-only.
+--
+-- Worst case was availability, not data loss: worker_job_run holds the durable
+-- schedule markers that gate the daemon's daily jobs (0037). An anonymous
+-- writer could push `slot_at` into the future to suppress those jobs
+-- indefinitely, or pin `last_status = 'running'` to wedge the retry predicate.
+-- (anon also holds TRUNCATE, but PostgREST never emits it and anon is not a
+-- login role, so that grant is not reachable with the anon key over HTTP.)
+--
+-- Same model as every other table here (see 0002 and 0030): the Next.js app
+-- and the worker reach Postgres through Drizzle on the Supavisor pooler as the
+-- `postgres` role, which is rolbypassrls = true, and the browser only ever
+-- talks to our Server Actions / Route Handlers — the sole browser-side
+-- Supabase client (apps/web/lib/supabase/client.ts) is used exclusively for
+-- the Google/Discord OAuth flow in app/login/page.tsx and never issues a
+-- PostgREST data read. Enabling RLS with NO policies therefore closes
+-- PostgREST to anon/authenticated while every server-side query keeps working
+-- unchanged. `rls_enabled_no_policy` (INFO) is the intended posture here, per
+-- .claude/skills/tsubaki-ops/references/supabase-setup.md.
+--
+-- Verified after applying, as anon: SELECT returns 0 rows, INSERT is denied
+-- with SQLSTATE 42501, UPDATE and DELETE match 0 rows. As `postgres`, all 2
+-- rows still read normally.
+--
+-- NOTE: this repo's migration tracking is known-broken, so this file is
+-- applied to production MANUALLY via the Supabase MCP, not via `pnpm db
+-- migrate`. Applied to prod 2026-08-19; committed here for schema parity.
+
+ALTER TABLE public.worker_job_run ENABLE ROW LEVEL SECURITY;

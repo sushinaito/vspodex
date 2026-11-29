@@ -1,0 +1,15 @@
+{
+  "protocol": "tsukimi-review-runtime/v2",
+  "files": {
+    "SWEEP.md": "5c8b5d0c08bc1c808c83f77ab1bb51fce415dac75a0708cea1111b43cc91d2eb",
+    "BATCH-LIVE.md": "4a425694c65968aa476422fac9ebe3c245801d1e7d735da5d3fe1e303abdd44e",
+    "OPERATIONS.md": "520531f6e43d2bee788efe8c40ac51111ee691fe95af4f7d4958524d9ae869d0",
+    "SCHEMA.json": "28e70789a91f561c14187e2614795e5963fc9c11f094db44605ef1066ee63e53",
+    "client/automation-review-client.mjs": "db1ba601669bd80bd3111bb4a08f50714bfd4ba7ccd3d5313df9da9f2eeba8de",
+    "client/automation-cursor-client.mjs": "459a150075411bb1bf90f8ede8d98dc7a3e550c20d1a1034566bca8415fa239e",
+    "client/automation-scheduled-client.mjs": "1cf229ac00fd7f556f3349bf9f343944ee40614898be4a6807c9db3ad6e10702",
+    "evidence/capture-frame.mjs": "745e8c029e68a3fae99605cfe2ca4298c1168df5d1c36c631cd86fdf50ee5116",
+    "evidence/coverage.mjs": "23e938d0f29e091f9babf2aa8491407415a03c02fe2b991598e49471f09944e8",
+    "evidence/daily-sync.mjs": "62e172caddec438b173e30fd9b2a7ea92df0f00c74eaff773b06c89313f39475"
+  }
+}

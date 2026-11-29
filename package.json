@@ -1,0 +1,47 @@
+{
+  "name": "tsukimi-next",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VspoDex — VSpo! stream aggregation platform",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=9"
+  },
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test && pnpm test:scripts",
+    "test:scripts": "node scripts/ci/test-scripts.mjs",
+    "test:d1": "node scripts/ci/test-scripts.mjs --d1-migration",
+    "test:postgres": "bash scripts/test-postgres.sh",
+    "build:ci": "node scripts/ci/build.mjs",
+    "ci:local": "pnpm install --frozen-lockfile && pnpm typecheck && pnpm lint && pnpm test && pnpm build:ci",
+    "worker:dev": "pnpm --filter worker dev",
+    "loadtest": "node scripts/loadtest/run.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.6.3",
+    "@types/node": "20.16.10"
+  },
+  "pnpm": {
+    "overrides": {
+      "axios@<0.33.0": "0.33.0",
+      "postcss@<8.5.28": "8.5.28",
+      "sharp@<0.35.0": "0.35.4",
+      "brace-expansion@>=5.0.0 <5.0.9": "5.0.9",
+      "nanoid@>=3.0.0 <3.3.18": "3.3.18",
+      "browserslist@<4.28.9": "4.28.9",
+      "baseline-browser-mapping@<2.11.0": "2.11.21",
+      "form-data@>=4.0.0 <4.0.6": "4.0.6"
+    },
+    "patchedDependencies": {
+      "masterchat@1.1.0": "patches/masterchat@1.1.0.patch",
+      "postgres@3.4.5": "patches/postgres@3.4.5.patch",
+      "@opennextjs/cloudflare@1.20.12": "patches/@opennextjs__cloudflare@1.20.12.patch",
+      "next@16.4.6": "patches/next@16.4.6.patch"
+    }
+  }
+}

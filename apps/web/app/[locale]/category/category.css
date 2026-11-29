@@ -1,0 +1,465 @@
+/*
+ * Category directory (/category).
+ *
+ * The page is the category DIRECTORY — `.ts-catwall*` below — a portrait
+ * wall that borrows the channel wall's anatomy (toolbar, mono band headers,
+ * 8px art frames) so the two Explore directories read as siblings. Browsing
+ * one category's archive moved to `/streams?game=` (the filter bar styles
+ * itself, `.ts-afb*` in globals.css). Colours are `--ts-*` tokens, so light
+ * theme needs no per-rule variant.
+ */
+
+/* Pill link. Still borrowed by /history's and the playlist page's empty
+ * states, which is why it outlives the filtered-archive dead end it was
+ * written for. */
+.ts-category-empty__link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  color: var(--ts-ink);
+  border: 1px solid var(--ts-line);
+  border-radius: 8px;
+  background: var(--ts-bg-2);
+  text-decoration: none;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+.ts-category-empty__link:hover {
+  border-color: var(--ts-accent);
+  color: var(--ts-accent);
+  background: var(--ts-bg-3);
+}
+
+/* ── Category directory (the wall) ─────────────────────────────────────── */
+
+/* Busy notice: the D1 category budget refused this render's reads. */
+.ts-catwall-busy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.5rem;
+  padding: 3rem 1.5rem;
+}
+.ts-catwall-busy__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ts-ink);
+}
+.ts-catwall-busy__hint {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  color: var(--ts-ink-soft);
+  max-width: 28rem;
+}
+.ts-catwall-busy__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.ts-catwall {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+}
+
+.ts-catwall-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 40px;
+}
+.ts-catwall-toolbar__spacer { flex: 1 1 auto; }
+
+/* Same trigger sizing the channel wall gives `.ts-cw-select`; the on-state is
+   never shown here because every sort is a valid rest state, not a filter. */
+.ts-catwall-select.ts-arc-filter { margin-bottom: 0; }
+.ts-catwall-select .ts-arc-filter__trigger {
+  padding: 0.34rem 0.7rem;
+  font-size: 0.78rem;
+}
+.ts-catwall-select .ts-arc-filter__label {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.ts-catwall-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 236px;
+  flex: 0 0 auto;
+}
+.ts-catwall-search__icon {
+  position: absolute;
+  left: 0.65rem;
+  display: inline-flex;
+  color: var(--ts-ink-soft);
+  pointer-events: none;
+}
+.ts-catwall-search .ts-search-input {
+  height: 32px;
+  padding-right: 0.75rem;
+}
+
+.ts-catwall-band {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.ts-catwall-band__head {
+  display: flex;
+  align-items: center;
+  gap: 0.56rem;
+  margin: 0;
+  min-height: 26px;
+}
+.ts-catwall-band__label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ts-ink);
+}
+.ts-catwall-band__count {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  /* Real text (the only place the band's size is stated), so the readable
+     muted token — --ts-ink-mute is 4.1:1 on dark, decorative-only. */
+  color: var(--ts-ink-mute-text);
+}
+.ts-catwall-band__rule {
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--ts-line);
+}
+
+/* Seven across at the 1280px content cap, fewer as the column narrows. */
+.ts-catwall-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 1.25rem 0.875rem;
+  margin: 0;
+  padding: 0.25rem 0 0;
+  list-style: none;
+}
+
+.ts-catwall-tile { min-width: 0; }
+.ts-catwall-tile__link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 200ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.ts-catwall-tile__link:hover { transform: translateY(-2px); }
+.ts-catwall-tile__link:focus-visible {
+  outline: 2px solid var(--ts-accent-text);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+
+/* The art frame: 3:4 like Twitch's box art, ringed on hover in the category's
+   palette accent the way stream cards are. */
+.ts-catwall-tile__art {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--ts-bg-3);
+  border: 1px solid var(--ts-line);
+  transition: border-color 160ms ease, box-shadow 200ms ease;
+}
+.ts-catwall-tile__link:hover .ts-catwall-tile__art {
+  border-color: color-mix(in srgb, var(--row-accent, var(--ts-line-strong)) 55%, var(--ts-line-strong));
+  box-shadow:
+    var(--ts-shadow-card),
+    0 0 28px -4px color-mix(in srgb, var(--row-accent, var(--ts-accent)) 35%, transparent);
+}
+.ts-catwall-tile__link.is-live .ts-catwall-tile__art {
+  border-color: color-mix(in srgb, var(--row-accent, var(--ts-accent)) 35%, transparent);
+}
+
+.ts-catwall-tile__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 240ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.ts-catwall-tile__link:hover .ts-catwall-tile__img { transform: scale(1.025); }
+
+/* Type cover — the CSS stand-in for (and brief of) the generated
+   illustration: two palette hues washed from opposite corners, a fine
+   diagonal grain, the Japanese name large with its English tag beneath. */
+.ts-catwall-tile__cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  text-align: center;
+  background:
+    radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--cover-a) 62%, #000) 0%, transparent 60%),
+    radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--cover-b) 48%, #000) 0%, transparent 60%),
+    var(--ts-bg-3);
+}
+.ts-catwall-tile__cover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.18;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.35) 0 1px, transparent 1px 9px);
+  pointer-events: none;
+}
+/* With an illustration the wash and grain step aside; the art carries the
+   colour and the name sits in the calm upper third the brief reserves. */
+.ts-catwall-tile__cover.has-art {
+  justify-content: flex-start;
+  padding-top: 22%;
+  background: var(--ts-bg-3);
+}
+.ts-catwall-tile__cover.has-art::before {
+  opacity: 0;
+}
+.ts-catwall-tile__cover.has-art .ts-catwall-tile__img {
+  z-index: 0;
+}
+.ts-catwall-tile__cover-name {
+  position: relative;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  color: #fff;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.55);
+}
+.ts-catwall-tile__cover-sub {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Mosaic — the category's four latest thumbnails, 2×2. */
+.ts-catwall-tile__mosaic {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--ts-bg-3);
+}
+.ts-catwall-tile__mosaic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* Fewer than four thumbnails: let what there is fill the frame rather than
+   leaving dead cells — one covers it all, two stack, three give the first
+   the whole top row. */
+.ts-catwall-tile__mosaic[data-n='1'] img { grid-column: span 2; grid-row: span 2; }
+.ts-catwall-tile__mosaic[data-n='2'] img { grid-column: span 2; }
+.ts-catwall-tile__mosaic[data-n='3'] img:first-child { grid-column: span 2; }
+
+.ts-catwall-tile__placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--row-accent, var(--ts-accent)) 46%, var(--ts-bg-3)), var(--ts-bg-3) 72%);
+  overflow-wrap: anywhere;
+}
+/* The gradient lands on --ts-bg-3 where the name sits — #f4f4f5 on light —
+   so the fixed white above reads at ~1.3:1 there. Ink, no glow. */
+[data-theme='light'] .ts-catwall-tile__placeholder {
+  color: var(--ts-ink);
+  text-shadow: none;
+}
+
+/* Live badge — the stream card's `__badge--live`, verbatim. */
+.ts-catwall-tile__badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 3px 7px;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ts-accent-on);
+  background: var(--ts-accent);
+  border-radius: 4px;
+}
+.ts-catwall-tile__badge-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ts-accent-on);
+}
+
+.ts-catwall-tile__scrim {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 40%;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent);
+  pointer-events: none;
+}
+.ts-catwall-tile__avatars {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+}
+.ts-catwall-tile__avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--ts-bg-2);
+  object-fit: cover;
+  background: var(--ts-bg-3);
+  box-sizing: content-box;
+}
+.ts-catwall-tile__avatar + .ts-catwall-tile__avatar { margin-left: -7px; }
+.ts-catwall-tile__avatar--fallback {
+  background: linear-gradient(140deg, var(--row-accent, var(--ts-accent)), var(--ts-bg-3));
+  color: #fff;
+  font-size: 0.56rem;
+  font-weight: 700;
+}
+
+.ts-catwall-tile__name {
+  padding: 0 2px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ts-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 160ms ease;
+}
+.ts-catwall-tile__link:hover .ts-catwall-tile__name { color: var(--ts-accent-text); }
+.ts-catwall-tile__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 2px;
+  font-family: var(--font-mono);
+  font-feature-settings: 'tnum';
+  font-size: 0.72rem;
+  color: var(--ts-ink-mute-text);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ts-catwall-tile__dot { width: 6px; height: 6px; flex-shrink: 0; }
+.ts-catwall-tile__live { color: var(--ts-accent-text); flex-shrink: 0; }
+.ts-catwall-tile__sep { color: var(--ts-ink-mute); flex-shrink: 0; }
+.ts-catwall-tile__total,
+.ts-catwall-tile__when {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-catwall-tile__total { flex: 0 1 auto; }
+.ts-catwall-tile__when { flex: 1 1 auto; }
+
+.ts-catwall-more {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.5rem;
+}
+.ts-catwall-more__btn {
+  color: var(--ts-ink);
+  background: var(--ts-bg-2);
+  border-color: var(--ts-line-strong);
+}
+.ts-catwall-more__btn:hover {
+  border-color: var(--ts-accent);
+  background: var(--ts-bg-3);
+}
+
+.ts-catwall-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 32px;
+  margin-top: 0.15rem;
+  padding: 0 0.875rem;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ts-accent-text);
+  background: var(--ts-accent-soft);
+  border: 1px solid var(--ts-accent);
+  cursor: pointer;
+}
+
+/* Phones: three across on wide phones, two across under 600px so metadata
+   never slices mid-character; the search field sits on its own row. */
+@media (max-width: 720px) {
+  .ts-catwall-toolbar { flex-wrap: wrap; }
+  .ts-catwall-toolbar__spacer { display: none; }
+  .ts-catwall-select .ts-arc-filter__trigger { min-height: 40px; }
+  .ts-catwall-search {
+    width: auto;
+    flex: 1 1 100%;
+  }
+  .ts-catwall-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem 0.625rem;
+  }
+  .ts-catwall-tile__name { font-size: 0.78rem; }
+  .ts-catwall-tile__meta { font-size: 0.66rem; }
+  .ts-catwall-tile__cover-name { font-size: 1.15rem; }
+  .ts-catwall-tile__cover-sub {
+    font-size: 0.52rem;
+    letter-spacing: 0.08em;
+  }
+  .ts-catwall-tile__placeholder { font-size: 0.82rem; }
+}
+@media (max-width: 600px) {
+  .ts-catwall-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.05rem 0.75rem;
+  }
+  .ts-catwall-tile__name { font-size: 0.82rem; }
+  .ts-catwall-tile__meta { font-size: 0.7rem; }
+}

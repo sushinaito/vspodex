@@ -1,0 +1,54 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+.next/
+out/
+*.tsbuildinfo
+
+# Env
+.env
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Testing
+coverage/
+.nyc_output/
+
+# Drizzle
+drizzle/meta/_journal.json.bak
+
+# Fly
+.fly/
+
+# Vercel
+.vercel/
+.vercel
+
+# Cloudflare Workers (OpenNext) build output and local state
+.open-next/
+.wrangler/
+.dev.vars
+
+# Release-note screenshots uploaded under `next dev` (R2 in deployed envs).
+apps/web/public/images/updates/dev-uploads/
+.next-font-check-*/
+
+# Local CI evidence
+output/

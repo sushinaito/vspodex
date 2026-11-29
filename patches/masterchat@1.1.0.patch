@@ -1,0 +1,99 @@
+diff --git a/lib/masterchat.d.ts b/lib/masterchat.d.ts
+index 9328995e5d7620d1d349791b668e553746264523..0834948763212b61b3f5bb6c2664bfe096010a21 100644
+--- a/lib/masterchat.d.ts
++++ b/lib/masterchat.d.ts
+@@ -1346,6 +1346,8 @@ interface Metadata {
+ }
+ interface ChatResponse {
+     actions: Action[];
++    /** Malformed actions skipped while preserving valid neighbors and continuation. */
++    parseErrors?: number;
+     continuation: TimedContinuation | undefined;
+     error: null;
+ }
+diff --git a/lib/masterchat.js b/lib/masterchat.js
+index 47c3ec6fa7d39a5d2672ca856698036b55815f79..71aae0bfab650ee693e5ee97783e35f1ec6005d4 100644
+--- a/lib/masterchat.js
++++ b/lib/masterchat.js
+@@ -1665,7 +1665,8 @@ function parseLiveChatSponsorshipsGiftPurchaseAnnouncementRenderer(renderer) {
+     if (!authorName) {
+         debugLog$1("[action required] empty authorName (gift purchase)", JSON.stringify(renderer));
+     }
+-    const membership = parseMembership(header.authorBadges[header.authorBadges.length - 1]);
++    const badge = header.authorBadges?.[header.authorBadges.length - 1];
++    const membership = badge ? parseMembership(badge) : undefined;
+     if (!membership) {
+         debugLog$1("[action required] empty membership (gift purchase)", JSON.stringify(renderer));
+     }
+@@ -3073,15 +3074,23 @@ class Masterchat extends events.exports.EventEmitter {
+                     error: null,
+                 };
+             }
+-            // unwrap replay actions
+-            if (!(this.isLive ?? true)) {
+-                rawActions = unwrapReplayActions(rawActions);
+-            }
++            // A malformed renderer must not discard valid neighbors or the
++            // continuation. Expose a count, without logging private raw payloads.
++            let parseErrors = 0;
+             const actions = rawActions
+-                .map(parseAction)
++                .map((action) => {
++                    try {
++                        const raw = (this.isLive ?? true) ? action : unwrapReplayActions([action])[0];
++                        return parseAction(raw);
++                    } catch {
++                        parseErrors += 1;
++                        return undefined;
++                    }
++                })
+                 .filter((a) => a !== undefined);
+             const chat = {
+                 actions,
++                parseErrors,
+                 continuation: newContinuation,
+                 error: null,
+             };
+diff --git a/lib/masterchat.mjs b/lib/masterchat.mjs
+index fbf2a03d139228d37f35cd697823c8a573603ba1..c3e8a538117ea0874456574cf7ac8c4c3c8bd4ee 100644
+--- a/lib/masterchat.mjs
++++ b/lib/masterchat.mjs
+@@ -1655,7 +1655,8 @@ function parseLiveChatSponsorshipsGiftPurchaseAnnouncementRenderer(renderer) {
+     if (!authorName) {
+         debugLog$1("[action required] empty authorName (gift purchase)", JSON.stringify(renderer));
+     }
+-    const membership = parseMembership(header.authorBadges[header.authorBadges.length - 1]);
++    const badge = header.authorBadges?.[header.authorBadges.length - 1];
++    const membership = badge ? parseMembership(badge) : undefined;
+     if (!membership) {
+         debugLog$1("[action required] empty membership (gift purchase)", JSON.stringify(renderer));
+     }
+@@ -3063,15 +3064,23 @@ class Masterchat extends events.exports.EventEmitter {
+                     error: null,
+                 };
+             }
+-            // unwrap replay actions
+-            if (!(this.isLive ?? true)) {
+-                rawActions = unwrapReplayActions(rawActions);
+-            }
++            // A malformed renderer must not discard valid neighbors or the
++            // continuation. Expose a count, without logging private raw payloads.
++            let parseErrors = 0;
+             const actions = rawActions
+-                .map(parseAction)
++                .map((action) => {
++                    try {
++                        const raw = (this.isLive ?? true) ? action : unwrapReplayActions([action])[0];
++                        return parseAction(raw);
++                    } catch {
++                        parseErrors += 1;
++                        return undefined;
++                    }
++                })
+                 .filter((a) => a !== undefined);
+             const chat = {
+                 actions,
++                parseErrors,
+                 continuation: newContinuation,
+                 error: null,
+             };

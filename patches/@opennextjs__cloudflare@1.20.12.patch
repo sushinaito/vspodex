@@ -1,0 +1,17 @@
+diff --git a/dist/api/overrides/incremental-cache/regional-cache.js b/dist/api/overrides/incremental-cache/regional-cache.js
+index a3ad5197c94f9723f2b4f8fe071646f787424ea1..603c56b4e4d8e5da8b4aeb7d839fa43bb05b9b36 100644
+--- a/dist/api/overrides/incremental-cache/regional-cache.js
++++ b/dist/api/overrides/incremental-cache/regional-cache.js
+@@ -118,7 +118,11 @@ class RegionalCache {
+     async getCacheInstance() {
+         if (this.localCache)
+             return this.localCache;
+-        this.localCache = await caches.open("incremental-cache");
++        const namespace = getCloudflareContext().env.NEXT_REGIONAL_CACHE_NAMESPACE;
++        if (typeof namespace !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(namespace)) {
++            throw new Error("NEXT_REGIONAL_CACHE_NAMESPACE must identify this deployment environment");
++        }
++        this.localCache = await caches.open(`incremental-cache:${namespace}`);
+         return this.localCache;
+     }
+     getCacheUrlKey(key, cacheType) {

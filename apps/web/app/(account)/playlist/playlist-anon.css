@@ -1,0 +1,97 @@
+/*
+ * Signed-out /playlist surface. Imported by `_anon-playlist-client.tsx`.
+ *
+ * Scope: only the anon nudge banner and the queue-section wrapper. The track
+ * rows themselves reuse the existing `.ts-music-queue__*` classes from
+ * globals.css (which are row-level and not tied to the sticky sidebar rail),
+ * so there's no duplication of row styling here.
+ */
+
+.ts-playlist-anon {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Sync nudge — a notice bar, deliberately NOT a full-height wall. */
+.ts-playlist-anon__nudge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--ts-accent) 28%, var(--ts-line));
+  border-radius: 12px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ts-accent) 12%, transparent),
+    transparent 70%
+  );
+}
+
+.ts-playlist-anon__nudge-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  color: var(--ts-accent);
+  background: color-mix(in srgb, var(--ts-accent) 16%, transparent);
+}
+
+.ts-playlist-anon__nudge-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.85rem;
+  color: var(--ts-ink);
+}
+
+.ts-playlist-anon__nudge .ts-btn {
+  flex: 0 0 auto;
+}
+
+/* Queue section — a full-width card, unlike the sticky `.ts-music-queue`
+   sidebar rail. Rows inside reuse `.ts-music-queue__*`. */
+.ts-playlist-anon__queue {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--ts-line);
+  border-radius: 16px;
+  background: var(--ts-bg-2);
+}
+
+.ts-playlist-anon__queue-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--ts-line);
+}
+
+.ts-playlist-anon__queue-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ts-ink-mute-text);
+  font-weight: 700;
+}
+
+.ts-playlist-anon__queue-source {
+  font-size: 0.75rem;
+  color: var(--ts-ink-soft);
+}
+
+/* The shared `.ts-music-queue__list` caps its own height for the sidebar
+   rail; on the full-width page we let it grow with the content instead. */
+.ts-playlist-anon__queue .ts-music-queue__list {
+  max-height: none;
+  padding-right: 0;
+}
+
+.ts-playlist-anon__empty p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ts-ink-soft);
+}

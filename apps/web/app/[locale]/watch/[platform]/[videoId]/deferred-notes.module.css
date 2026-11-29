@@ -1,0 +1,14 @@
+.slot {
+  display: inline-grid;
+  vertical-align: middle;
+}
+
+.slot > button,
+.slot > .sizer {
+  grid-area: 1 / 1;
+}
+
+.sizer {
+  visibility: hidden;
+  pointer-events: none;
+}

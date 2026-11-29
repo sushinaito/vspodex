@@ -1,0 +1,461 @@
+/*
+ * Search results page (/search). New ts-search-* family; reuses the global
+ * ts-badge / ts-platform overlay classes for the live + platform pills on
+ * stream thumbnails. Surfaces, lines, radii, and ink follow the same tokens
+ * as the rest of the console (var(--ts-bg-2), var(--ts-line), 10-14px radius,
+ * var(--ts-ink-soft) for secondary text).
+ */
+
+/* ---- Search input ---- */
+.ts-search-form {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+.ts-search-form__icon {
+  position: absolute;
+  left: 0.85rem;
+  display: inline-flex;
+  color: var(--ts-ink-mute-text);
+  pointer-events: none;
+}
+.ts-search-form__input {
+  width: 100%;
+  padding: 0.7rem 0.9rem 0.7rem 2.5rem;
+  font-size: 0.95rem;
+  color: var(--ts-ink);
+  background: var(--ts-bg-2);
+  border: 1px solid var(--ts-line);
+  border-radius: 12px;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.ts-search-form__input::placeholder {
+  color: var(--ts-ink-mute-text);
+}
+.ts-search-form__input:focus {
+  outline: none;
+  border-color: var(--ts-accent);
+  background: var(--ts-bg);
+}
+
+/* ---- Results layout ---- */
+.ts-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+.ts-search-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.ts-search-section__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ts-ink-soft);
+}
+.ts-search-section__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  padding: 0 0.35rem;
+  height: 1.25rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ts-ink-soft);
+  background: var(--ts-bg-3);
+  border-radius: 999px;
+  font-feature-settings: 'tnum';
+}
+.ts-search-alias-hint {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.78rem;
+  color: var(--ts-ink-soft);
+  background: var(--ts-bg-2);
+  border: 1px dashed var(--ts-line-strong);
+  border-radius: 10px;
+}
+/* Pushed to the far end of the section header, so it reads as an affordance
+   on the heading rather than another item in the count cluster. */
+.ts-search-section__more {
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--ts-ink-soft);
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+.ts-search-section__more:hover {
+  color: var(--ts-accent);
+}
+
+/* ---- Result-kind tabs ---- */
+.ts-search-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--ts-line);
+}
+.ts-search-tab {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.84rem;
+  color: var(--ts-ink-soft);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  text-decoration: none;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+.ts-search-tab:hover {
+  color: var(--ts-ink);
+  background: var(--ts-bg-2);
+}
+.ts-search-tab.is-active {
+  color: var(--ts-ink);
+  background: var(--ts-bg-3);
+  border-color: var(--ts-line-strong);
+}
+
+/* ---- Category chips ---- */
+.ts-search-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.ts-search-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--ts-line);
+  border-radius: 999px;
+  background: var(--ts-bg-2);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+.ts-search-category:hover {
+  border-color: var(--ts-accent);
+  background: var(--ts-bg-3);
+  transform: translateY(-1px);
+}
+.ts-search-category__label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ts-ink);
+}
+.ts-search-category:hover .ts-search-category__label {
+  color: var(--ts-accent);
+}
+.ts-search-category__count {
+  font-size: 0.72rem;
+  color: var(--ts-ink-mute-text);
+  font-feature-settings: 'tnum';
+}
+
+/* ---- Channel chip-cards ---- */
+.ts-search-channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.6rem;
+}
+.ts-search-channel {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  /* Grid items default to min-width:auto, i.e. their min-content width — with
+     the nowrap name/handle below that is the full channel name, so a long one
+     pushed the card (and the page) past the viewport on phones. Zero it so the
+     ellipsis inside can actually engage. */
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--ts-line);
+  border-radius: 12px;
+  background: var(--ts-bg-2);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+.ts-search-channel:hover {
+  border-color: var(--ts-accent);
+  background: var(--ts-bg-3);
+  transform: translateY(-1px);
+}
+.ts-search-channel__avatar {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--ts-bg-3);
+}
+.ts-search-channel__avatar--empty {
+  background: var(--ts-bg-3);
+}
+.ts-search-channel__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.1rem;
+}
+.ts-search-channel__name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ts-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-search-channel:hover .ts-search-channel__name {
+  color: var(--ts-accent);
+}
+.ts-search-channel__handle {
+  font-size: 0.78rem;
+  color: var(--ts-ink-mute-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Stream list-rows ---- */
+.ts-search-streams {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.ts-search-result {
+  display: flex;
+  gap: 0.85rem;
+  padding: 0.6rem;
+  border: 1px solid var(--ts-line);
+  border-radius: 12px;
+  background: var(--ts-bg-2);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+.ts-search-result:hover {
+  border-color: var(--ts-accent);
+  background: var(--ts-bg-3);
+  transform: translateY(-1px);
+}
+.ts-search-result__thumb {
+  position: relative;
+  flex-shrink: 0;
+  width: 160px;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--ts-bg-3);
+}
+.ts-search-result__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ts-search-result__thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 0.72rem;
+  color: var(--ts-ink-mute-text);
+}
+/* The reused ts-badge slot uses a 0.55rem inset tuned for the larger home
+   card thumbnail; nudge the overlays tighter to fit this 160px row thumb. */
+.ts-search-result__thumb .ts-badge {
+  top: 0.4rem;
+  font-size: 0.6rem;
+  padding: 0.2rem 0.4rem;
+}
+.ts-search-result__thumb .ts-badge--status {
+  left: 0.4rem;
+}
+.ts-search-result__thumb .ts-badge--platform {
+  right: 0.4rem;
+}
+/* The thumb rule above pins every badge to the top; the members tag sits
+   bottom-left. */
+.ts-search-result__thumb .ts-badge--members,
+.ts-search-result__thumb .ts-badge--unavailable {
+  top: auto;
+  bottom: 0.4rem;
+  left: 0.4rem;
+}
+.ts-search-result__thumb .ts-badge--live {
+  padding-left: 0.95rem;
+}
+.ts-search-result__thumb .ts-badge--live::before {
+  left: 0.38rem;
+}
+.ts-search-result__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  flex: 1;
+  padding: 0.1rem 0.2rem;
+}
+.ts-search-result__title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ts-ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ts-search-result:hover .ts-search-result__title {
+  color: var(--ts-accent);
+}
+.ts-search-result__channel {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.ts-search-result__avatar {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--ts-bg-3);
+}
+.ts-search-result__channel-name {
+  font-size: 0.8rem;
+  color: var(--ts-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-search-result__meta {
+  font-size: 0.76rem;
+  color: var(--ts-ink-mute-text);
+  font-feature-settings: 'tnum';
+}
+/* Clip length, bottom-right of the thumb — YouTube's placement. */
+.ts-search-result__duration {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  padding: 0.1rem 0.3rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #fff;
+  background: rgb(0 0 0 / 0.78);
+  border-radius: 4px;
+  font-feature-settings: 'tnum';
+}
+
+/* ---- Zero-query state ---- */
+.ts-search-zero {
+  padding: 1.5rem;
+  border: 1px dashed var(--ts-line-strong);
+  border-radius: 12px;
+  background: var(--ts-bg-2);
+}
+.ts-search-zero__title {
+  margin: 0 0 0.3rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ts-ink);
+}
+.ts-search-zero__help {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  color: var(--ts-ink-soft);
+}
+.ts-search-zero__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.ts-search-zero__link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  color: var(--ts-ink);
+  border: 1px solid var(--ts-line);
+  border-radius: 8px;
+  background: var(--ts-bg-2);
+  text-decoration: none;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+.ts-search-zero__link:hover {
+  border-color: var(--ts-accent);
+  color: var(--ts-accent);
+  background: var(--ts-bg-3);
+}
+
+/* ---- Empty (no-results) state ---- */
+/* The busy notice (D1 search budget refused the request) reuses this card. */
+.ts-search-noresult,
+.ts-search-busy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.5rem;
+  padding: 3rem 1.5rem;
+  border: 1px dashed var(--ts-line-strong);
+  border-radius: 14px;
+  background: var(--ts-bg-2);
+}
+.ts-search-noresult__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 0.25rem;
+  border-radius: 50%;
+  color: var(--ts-ink-mute-text);
+  background: var(--ts-bg-3);
+}
+.ts-search-noresult__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ts-ink);
+}
+.ts-search-noresult__hint {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  color: var(--ts-ink-soft);
+  max-width: 28rem;
+}
+.ts-search-noresult__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+@media (max-width: 560px) {
+  .ts-search-result__thumb {
+    width: 116px;
+  }
+  .ts-search-channels {
+    /* minmax(0, 1fr), not 1fr: a bare 1fr is minmax(auto, 1fr) and lets the
+       single column grow to the widest card's content instead of clipping. */
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

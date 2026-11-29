@@ -1,0 +1,17 @@
+{
+  "protocol": "tsukimi-review-runtime/postgres-https-v1",
+  "files": {
+    "README.md": "d7a12f48cd924e26f4adc3abd3039a3a710aac513b63f3f108046e145ff052dd",
+    "FAILURE-MODES.md": "bfc8fe637f7740f88b4b59bdc42714c5d5a8cafbbbbf8d159d93731a43fb09e0",
+    "TRANSPORT-PARITY.md": "7e9f570cb951f4a1c4f254d67dc91722c306449042f611edd88bbf2e7b117858",
+    "OPERATIONS.md": "ee9c82e2e34705b01a6052c7d8bca186c3b2db0af3cb970c1285bd3121f6c948",
+    "SCHEMA.json": "789b975c6a045302716cbb525817517bcde70e8c52c4f1366b93d740c73716e7",
+    "SWEEP.md": "73635d021130273304e7b57f98466166dccbb75510c4c0238e575d4fa8dc1393",
+    "BATCH-LIVE.md": "7cf7ef269f629db252c2b0292c1565227e30978bc53580444aab0cea2757829c",
+    "client/automation-review-postgres-client.mjs": "8e178972cd0f7ea506d2c41669acf0ee13959d8d18d93c3cd7386a64a07720bf",
+    "client/automation-review-output.mjs": "8ced2b61e207c39442220a6a7be7d40c5b8f3135613f0d0dfb073ebf6145e755",
+    "evidence/capture-frame.mjs": "745e8c029e68a3fae99605cfe2ca4298c1168df5d1c36c631cd86fdf50ee5116",
+    "evidence/coverage.mjs": "23e938d0f29e091f9babf2aa8491407415a03c02fe2b991598e49471f09944e8",
+    "evidence/daily-sync.mjs": "62e172caddec438b173e30fd9b2a7ea92df0f00c74eaff773b06c89313f39475"
+  }
+}

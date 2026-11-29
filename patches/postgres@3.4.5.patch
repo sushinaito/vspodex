@@ -1,0 +1,955 @@
+diff --git a/cf/src/connection.js b/cf/src/connection.js
+index ee8b1e69055bef090d322a66c7d792b5b502f47a..884fb09fc58199d7253722e23236f3911bb691a9 100644
+--- a/cf/src/connection.js
++++ b/cf/src/connection.js
+@@ -79,6 +79,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+   let socket = null
+     , cancelMessage
++    , cancelResolve
++    , cancelReject
+     , result = new Result()
+     , incoming = Buffer.alloc(0)
+     , needsTypes = options.fetch_types
+@@ -96,6 +98,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     , serverSignature = null
+     , nextWriteTimer = null
+     , terminated = false
++    , startupComplete = false
+     , incomings = null
+     , results = null
+     , initial = null
+@@ -143,6 +146,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   }
+ 
+   async function cancel({ pid, secret }, resolve, reject) {
++    cancelResolve = resolve
++    cancelReject = reject
+     try {
+       cancelMessage = b().i32(16).i32(80877102).i32(pid).i32(secret).end(16)
+       await connect()
+@@ -170,12 +175,19 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return write(toBuffer(q))
+         && !q.describeFirst
+         && !q.cursorFn
+-        && sent.length < max_pipeline
++        // Project patch (porsager/postgres#970): reserve BEFORE the pipeline gate so
++        // `sql.begin`/`sql.reserve` still claim the connection when max_pipeline is 0.
++        // The two terms are side-effect-free booleans apart from onexecute, so the
++        // swap is behaviour-neutral at the default (100) gate.
+         && (!q.options.onexecute || q.options.onexecute(connection))
++        && sent.length < max_pipeline
+     } catch (error) {
+       sent.length === 0 && write(Sync)
+       errored(error)
+-      return true
++      // Project patch: honour the pipeline gate on the error path too. Upstream
++      // returns true here, which keeps the connection 'busy' and lets the next
++      // queued statement be written behind the recovery Sync — a pipeline.
++      return sent.length < max_pipeline
+     }
+   }
+ 
+@@ -280,6 +292,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+             : {}
+       )
+     })
++    // TLS replaces the raw socket and removes its cancellation listeners.
++    // Preserve completion so a request owner can retain this cleanup without
++    // waiting until the function's hard timeout after a successful cancel.
++    if (cancelMessage) {
++      socket.once('error', cancelReject)
++      socket.once('close', cancelResolve)
++    }
+     socket.on('secureConnect', connected)
+     socket.on('error', error)
+     socket.on('close', closed)
+@@ -327,6 +346,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+   async function connect() {
+     terminated = false
++    startupComplete = false
+     backendParameters = {}
+     socket || (socket = await createSocket())
+ 
+@@ -352,7 +372,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   }
+ 
+   function reconnect() {
+-    setTimeout(connect, closedDate ? closedDate + delay - performance.now() : 0)
++    setTimeout(connect, closedDate ? Math.max(0, closedDate + delay - performance.now()) : 0)
+   }
+ 
+   function connected() {
+@@ -375,9 +395,20 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     if (connection.queue === queues.connecting && options.host[retries + 1])
+       return
+ 
++    query && finishCancel(query, err)
+     errored(err)
+-    while (sent.length)
+-      queryError(sent.shift(), err)
++    while (sent.length) {
++      const pending = sent.shift()
++      finishCancel(pending, err)
++      queryError(pending, err)
++    }
++  }
++
++  function finishCancel(q, err) {
++    if (!q.cancelCleanup)
++      return
++    err ? q.cancelCleanup.reject(err) : q.cancelCleanup.resolve()
++    q.cancelCleanup = null
+   }
+ 
+   function errored(err) {
+@@ -520,6 +551,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   }
+ 
+   function ReadyForQuery(x) {
++    query && finishCancel(query)
++    startupComplete = true
+     query && query.options.simple && query.resolve(results || result)
+     query = results = null
+     result = new Result()
+@@ -538,8 +571,15 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+         return fetchArrayTypes()
+       }
+ 
+-      initial !== true && execute(initial)
++      // A cancelled initial query has never claimed backend state. After
++      // startup/type discovery, return its socket to the pool instead of
++      // executing nothing and leaving the pool permanently connecting.
+       options.shared.retries = retries = 0
++      if (initial.cancelled) {
++        initial = null
++        return onopen(connection)
++      }
++      initial !== true && execute(initial)
+       initial = null
+       return
+     }
+@@ -743,15 +783,54 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+   async function fetchArrayTypes() {
+     needsTypes = false
+-    const types = await new Query([`
++    // A single statement retains the upstream startup/ReadyForQuery ordering.
++    // On mismatch it returns normal discovery rows in the same snapshot.
++    const manifest = options.type_manifest
++    const catalog = `
+       select b.oid, b.typarray
+       from pg_catalog.pg_type a
+       left join pg_catalog.pg_type b on b.oid = a.typelem
+       where a.typcategory = 'A'
+       group by b.oid, b.typarray
+       order by b.oid
+-    `], [], execute)
+-    types.forEach(({ oid, typarray }) => addArrayType(oid, typarray))
++    `
++    const types = await new Query([manifest ? `
++      with catalog as materialized (${catalog}), identity as (
++        select pg_catalog.md5(current_database() || chr(10)
++          || current_setting('server_version_num') || chr(10)
++          || coalesce(string_agg(coalesce(oid::text, 'null') || ':'
++            || coalesce(typarray::text, 'null'), ',' order by oid), ''))
++          = '${manifest.fingerprint}' as matched from catalog
++      )
++      select oid, typarray from catalog where not (select matched from identity)
++      union all
++      select 0::oid, 0::oid where (select matched from identity)
++    ` : catalog], [], execute)
++    const seeded = manifest && types.length === 1 && types[0].oid === 0 && types[0].typarray === 0
++    if (manifest) {
++      const stats = options.shared.typeManifestStats ||
++        (options.shared.typeManifestStats = { checks: 0, hits: 0, fallbacks: 0, rows: 0 })
++      stats.checks++
++      stats.hits += seeded ? 1 : 0
++      stats.fallbacks += seeded ? 0 : 1
++      stats.rows += types.length
++      if (!seeded && stats.fallbacks === 1)
++        console.warn('[db:type-map] catalog mismatch; retaining discovery for this client')
++      if (!seeded && typeof options.type_manifest_learn === 'function') {
++        // These rows are the live catalogue. The caller may turn them into a
++        // manifest so later sockets validate against it instead of repeating
++        // discovery until the configured one is regenerated.
++        try {
++          const learned = options.type_manifest_learn(types.map(({ oid, typarray }) => ({ oid, typarray })))
++          if (learned && /^[a-f0-9]{32}$/.test(learned.fingerprint)
++            && Array.isArray(learned.types) && learned.types.length > 0)
++            options.type_manifest = learned
++        } catch (_) {
++          // Learning is only an optimisation; discovery already succeeded.
++        }
++      }
++    }
++    ;(seeded ? manifest.types : types).forEach(({ oid, typarray }) => addArrayType(oid, typarray))
+   }
+ 
+   function addArrayType(oid, typarray) {
+@@ -788,6 +867,12 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   function ErrorResponse(x) {
+     query && (query.cursorFn || query.describeFirst) && write(Sync)
+     const error = Errors.postgres(parseError(x))
++    // Preserve SQLSTATE. Only the actual pre-ReadyForQuery authentication
++    // phase can authorize replay; the same message from SQL must not retry.
++    if (!startupComplete && initial && !query && error.code === '08006'
++        && error.severity_local === 'FATAL'
++        && error.message === '(EAUTHTIMEOUT) timeout while waiting for message')
++      error.postgres_js_pre_dispatch = true
+     query && query.retried
+       ? errored(query.retried)
+       : query && query.prepared && retryRoutines.has(error.routine)
+diff --git a/cf/src/index.js b/cf/src/index.js
+index d24e9f9cdd00c1df7f56b722f690efc4f1a6828a..363377d83e5d5f89f91ed90b701becbccd9887a1 100644
+--- a/cf/src/index.js
++++ b/cf/src/index.js
+@@ -211,9 +211,7 @@ function Postgres(a, b) {
+       })
+ 
+     move(c, reserved)
+-    c.reserved = () => queue.length
+-      ? c.execute(queue.shift())
+-      : move(c, reserved)
++    c.reserved = () => drainReserved(c, queue)
+     c.reserved.release = true
+ 
+     const sql = Sql(handler)
+@@ -225,6 +223,8 @@ function Postgres(a, b) {
+     return sql
+ 
+     function handler(q) {
++      if (q.cancelled)
++        return
+       c.queue === full
+         ? queue.push(q)
+         : c.execute(q) || move(c, full)
+@@ -290,6 +290,8 @@ function Postgres(a, b) {
+ 
+       function handler(q) {
+         q.catch(e => uncaughtError || (uncaughtError = e))
++        if (q.cancelled)
++          return
+         c.queue === full
+           ? queries.push(q)
+           : c.execute(q) || move(c, full)
+@@ -299,10 +301,22 @@ function Postgres(a, b) {
+     function onexecute(c) {
+       connection = c
+       move(c, reserved)
+-      c.reserved = () => queries.length
+-        ? c.execute(queries.shift())
+-        : move(c, reserved)
++      c.reserved = () => drainReserved(c, queries)
++    }
++  }
++
++  // Cancellation rejects a not-yet-dispatched query immediately, but the
++  // root cancel() queue cannot remove entries in a transaction/reserve queue.
++  // Skip those entries here so the next statement (especially rollback) runs.
++  function drainReserved(c, queue) {
++    while (queue.length) {
++      const q = queue.shift()
++      if (q.cancelled)
++        continue
++      c.execute(q)
++      return
+     }
++    move(c, reserved)
+   }
+ 
+   function move(c, queue) {
+@@ -327,6 +341,11 @@ function Postgres(a, b) {
+   }
+ 
+   function handler(query) {
++    // A deadline may cancel a lazy query before its first then(). It must
++    // never consume an open/closed slot when the thenable is later observed.
++    if (query.cancelled)
++      return
++
+     if (ending)
+       return query.reject(Errors.connection('CONNECTION_ENDED', options, options))
+ 
+@@ -348,7 +367,12 @@ function Postgres(a, b) {
+   }
+ 
+   function cancel(query) {
+-    return new Promise((resolve, reject) => {
++    // The cancel socket can close before ErrorResponse/Sync/ReadyForQuery on
++    // the original connection. Serverless cleanup must own both exchanges.
++    const ready = query.state
++      ? new Promise((resolve, reject) => { query.cancelCleanup = { resolve, reject } })
++      : Promise.resolve()
++    const sent = new Promise((resolve, reject) => {
+       query.state
+         ? query.active
+           ? Connection(options).cancel(query.state, resolve, reject)
+@@ -360,6 +384,7 @@ function Postgres(a, b) {
+           resolve()
+         )
+     })
++    return Promise.all([sent, ready]).then(() => {})
+   }
+ 
+   async function end({ timeout = null } = {}) {
+@@ -485,6 +510,12 @@ function parseOptions(a, b) {
+       ...o.connection,
+       ...Object.entries(query).reduce((acc, [k, v]) => (k in defaults || (acc[k] = v), acc), {})
+     },
++    // Accept only explicit objects, never URL/env strings. The application
++    // validates manifest integrity; the driver also excludes SQL injection.
++    type_manifest   : o.type_manifest && /^[a-f0-9]{32}$/.test(o.type_manifest.fingerprint)
++      && Array.isArray(o.type_manifest.types) && o.type_manifest.types.length > 0
++      ? o.type_manifest : null,
++    type_manifest_learn: typeof o.type_manifest_learn === 'function' ? o.type_manifest_learn : null,
+     types           : o.types || {},
+     target_session_attrs: tsa(o, url, env),
+     onnotice        : o.onnotice,
+diff --git a/cjs/src/connection.js b/cjs/src/connection.js
+index f7f58d147f344cb7f2420c2bd24c6b7917162033..52e4c29bd3958308f71b309ae9d53245757e0ebd 100644
+--- a/cjs/src/connection.js
++++ b/cjs/src/connection.js
+@@ -77,6 +77,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+   let socket = null
+     , cancelMessage
++    , cancelResolve
++    , cancelReject
+     , result = new Result()
+     , incoming = Buffer.alloc(0)
+     , needsTypes = options.fetch_types
+@@ -94,6 +96,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     , serverSignature = null
+     , nextWriteTimer = null
+     , terminated = false
++    , startupComplete = false
+     , incomings = null
+     , results = null
+     , initial = null
+@@ -141,6 +144,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   }
+ 
+   async function cancel({ pid, secret }, resolve, reject) {
++    cancelResolve = resolve
++    cancelReject = reject
+     try {
+       cancelMessage = b().i32(16).i32(80877102).i32(pid).i32(secret).end(16)
+       await connect()
+@@ -168,12 +173,19 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return write(toBuffer(q))
+         && !q.describeFirst
+         && !q.cursorFn
+-        && sent.length < max_pipeline
++        // Project patch (porsager/postgres#970): reserve BEFORE the pipeline gate so
++        // `sql.begin`/`sql.reserve` still claim the connection when max_pipeline is 0.
++        // The two terms are side-effect-free booleans apart from onexecute, so the
++        // swap is behaviour-neutral at the default (100) gate.
+         && (!q.options.onexecute || q.options.onexecute(connection))
++        && sent.length < max_pipeline
+     } catch (error) {
+       sent.length === 0 && write(Sync)
+       errored(error)
+-      return true
++      // Project patch: honour the pipeline gate on the error path too. Upstream
++      // returns true here, which keeps the connection 'busy' and lets the next
++      // queued statement be written behind the recovery Sync — a pipeline.
++      return sent.length < max_pipeline
+     }
+   }
+ 
+@@ -278,6 +290,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+             : {}
+       )
+     })
++    // TLS replaces the raw socket and removes its cancellation listeners.
++    // Preserve completion so a request owner can retain this cleanup without
++    // waiting until the function's hard timeout after a successful cancel.
++    if (cancelMessage) {
++      socket.once('error', cancelReject)
++      socket.once('close', cancelResolve)
++    }
+     socket.on('secureConnect', connected)
+     socket.on('error', error)
+     socket.on('close', closed)
+@@ -325,6 +344,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+   async function connect() {
+     terminated = false
++    startupComplete = false
+     backendParameters = {}
+     socket || (socket = await createSocket())
+ 
+@@ -350,7 +370,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   }
+ 
+   function reconnect() {
+-    setTimeout(connect, closedDate ? closedDate + delay - performance.now() : 0)
++    setTimeout(connect, closedDate ? Math.max(0, closedDate + delay - performance.now()) : 0)
+   }
+ 
+   function connected() {
+@@ -373,9 +393,20 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     if (connection.queue === queues.connecting && options.host[retries + 1])
+       return
+ 
++    query && finishCancel(query, err)
+     errored(err)
+-    while (sent.length)
+-      queryError(sent.shift(), err)
++    while (sent.length) {
++      const pending = sent.shift()
++      finishCancel(pending, err)
++      queryError(pending, err)
++    }
++  }
++
++  function finishCancel(q, err) {
++    if (!q.cancelCleanup)
++      return
++    err ? q.cancelCleanup.reject(err) : q.cancelCleanup.resolve()
++    q.cancelCleanup = null
+   }
+ 
+   function errored(err) {
+@@ -518,6 +549,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   }
+ 
+   function ReadyForQuery(x) {
++    query && finishCancel(query)
++    startupComplete = true
+     query && query.options.simple && query.resolve(results || result)
+     query = results = null
+     result = new Result()
+@@ -536,8 +569,15 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+         return fetchArrayTypes()
+       }
+ 
+-      initial !== true && execute(initial)
++      // A cancelled initial query has never claimed backend state. After
++      // startup/type discovery, return its socket to the pool instead of
++      // executing nothing and leaving the pool permanently connecting.
+       options.shared.retries = retries = 0
++      if (initial.cancelled) {
++        initial = null
++        return onopen(connection)
++      }
++      initial !== true && execute(initial)
+       initial = null
+       return
+     }
+@@ -741,15 +781,54 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+   async function fetchArrayTypes() {
+     needsTypes = false
+-    const types = await new Query([`
++    // A single statement retains the upstream startup/ReadyForQuery ordering.
++    // On mismatch it returns normal discovery rows in the same snapshot.
++    const manifest = options.type_manifest
++    const catalog = `
+       select b.oid, b.typarray
+       from pg_catalog.pg_type a
+       left join pg_catalog.pg_type b on b.oid = a.typelem
+       where a.typcategory = 'A'
+       group by b.oid, b.typarray
+       order by b.oid
+-    `], [], execute)
+-    types.forEach(({ oid, typarray }) => addArrayType(oid, typarray))
++    `
++    const types = await new Query([manifest ? `
++      with catalog as materialized (${catalog}), identity as (
++        select pg_catalog.md5(current_database() || chr(10)
++          || current_setting('server_version_num') || chr(10)
++          || coalesce(string_agg(coalesce(oid::text, 'null') || ':'
++            || coalesce(typarray::text, 'null'), ',' order by oid), ''))
++          = '${manifest.fingerprint}' as matched from catalog
++      )
++      select oid, typarray from catalog where not (select matched from identity)
++      union all
++      select 0::oid, 0::oid where (select matched from identity)
++    ` : catalog], [], execute)
++    const seeded = manifest && types.length === 1 && types[0].oid === 0 && types[0].typarray === 0
++    if (manifest) {
++      const stats = options.shared.typeManifestStats ||
++        (options.shared.typeManifestStats = { checks: 0, hits: 0, fallbacks: 0, rows: 0 })
++      stats.checks++
++      stats.hits += seeded ? 1 : 0
++      stats.fallbacks += seeded ? 0 : 1
++      stats.rows += types.length
++      if (!seeded && stats.fallbacks === 1)
++        console.warn('[db:type-map] catalog mismatch; retaining discovery for this client')
++      if (!seeded && typeof options.type_manifest_learn === 'function') {
++        // These rows are the live catalogue. The caller may turn them into a
++        // manifest so later sockets validate against it instead of repeating
++        // discovery until the configured one is regenerated.
++        try {
++          const learned = options.type_manifest_learn(types.map(({ oid, typarray }) => ({ oid, typarray })))
++          if (learned && /^[a-f0-9]{32}$/.test(learned.fingerprint)
++            && Array.isArray(learned.types) && learned.types.length > 0)
++            options.type_manifest = learned
++        } catch (_) {
++          // Learning is only an optimisation; discovery already succeeded.
++        }
++      }
++    }
++    ;(seeded ? manifest.types : types).forEach(({ oid, typarray }) => addArrayType(oid, typarray))
+   }
+ 
+   function addArrayType(oid, typarray) {
+@@ -786,6 +865,12 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   function ErrorResponse(x) {
+     query && (query.cursorFn || query.describeFirst) && write(Sync)
+     const error = Errors.postgres(parseError(x))
++    // Preserve SQLSTATE. Only the actual pre-ReadyForQuery authentication
++    // phase can authorize replay; the same message from SQL must not retry.
++    if (!startupComplete && initial && !query && error.code === '08006'
++        && error.severity_local === 'FATAL'
++        && error.message === '(EAUTHTIMEOUT) timeout while waiting for message')
++      error.postgres_js_pre_dispatch = true
+     query && query.retried
+       ? errored(query.retried)
+       : query && query.prepared && retryRoutines.has(error.routine)
+diff --git a/cjs/src/index.js b/cjs/src/index.js
+index 40ac2c180fe2c12978715ad94d069335f801397a..1f74ace8813f271725b2131c6e6de376bad33189 100644
+--- a/cjs/src/index.js
++++ b/cjs/src/index.js
+@@ -210,9 +210,7 @@ function Postgres(a, b) {
+       })
+ 
+     move(c, reserved)
+-    c.reserved = () => queue.length
+-      ? c.execute(queue.shift())
+-      : move(c, reserved)
++    c.reserved = () => drainReserved(c, queue)
+     c.reserved.release = true
+ 
+     const sql = Sql(handler)
+@@ -224,6 +222,8 @@ function Postgres(a, b) {
+     return sql
+ 
+     function handler(q) {
++      if (q.cancelled)
++        return
+       c.queue === full
+         ? queue.push(q)
+         : c.execute(q) || move(c, full)
+@@ -289,6 +289,8 @@ function Postgres(a, b) {
+ 
+       function handler(q) {
+         q.catch(e => uncaughtError || (uncaughtError = e))
++        if (q.cancelled)
++          return
+         c.queue === full
+           ? queries.push(q)
+           : c.execute(q) || move(c, full)
+@@ -298,10 +300,22 @@ function Postgres(a, b) {
+     function onexecute(c) {
+       connection = c
+       move(c, reserved)
+-      c.reserved = () => queries.length
+-        ? c.execute(queries.shift())
+-        : move(c, reserved)
++      c.reserved = () => drainReserved(c, queries)
++    }
++  }
++
++  // Cancellation rejects a not-yet-dispatched query immediately, but the
++  // root cancel() queue cannot remove entries in a transaction/reserve queue.
++  // Skip those entries here so the next statement (especially rollback) runs.
++  function drainReserved(c, queue) {
++    while (queue.length) {
++      const q = queue.shift()
++      if (q.cancelled)
++        continue
++      c.execute(q)
++      return
+     }
++    move(c, reserved)
+   }
+ 
+   function move(c, queue) {
+@@ -326,6 +340,11 @@ function Postgres(a, b) {
+   }
+ 
+   function handler(query) {
++    // A deadline may cancel a lazy query before its first then(). It must
++    // never consume an open/closed slot when the thenable is later observed.
++    if (query.cancelled)
++      return
++
+     if (ending)
+       return query.reject(Errors.connection('CONNECTION_ENDED', options, options))
+ 
+@@ -347,7 +366,12 @@ function Postgres(a, b) {
+   }
+ 
+   function cancel(query) {
+-    return new Promise((resolve, reject) => {
++    // The cancel socket can close before ErrorResponse/Sync/ReadyForQuery on
++    // the original connection. Serverless cleanup must own both exchanges.
++    const ready = query.state
++      ? new Promise((resolve, reject) => { query.cancelCleanup = { resolve, reject } })
++      : Promise.resolve()
++    const sent = new Promise((resolve, reject) => {
+       query.state
+         ? query.active
+           ? Connection(options).cancel(query.state, resolve, reject)
+@@ -359,6 +383,7 @@ function Postgres(a, b) {
+           resolve()
+         )
+     })
++    return Promise.all([sent, ready]).then(() => {})
+   }
+ 
+   async function end({ timeout = null } = {}) {
+@@ -484,6 +509,12 @@ function parseOptions(a, b) {
+       ...o.connection,
+       ...Object.entries(query).reduce((acc, [k, v]) => (k in defaults || (acc[k] = v), acc), {})
+     },
++    // Accept only explicit objects, never URL/env strings. The application
++    // validates manifest integrity; the driver also excludes SQL injection.
++    type_manifest   : o.type_manifest && /^[a-f0-9]{32}$/.test(o.type_manifest.fingerprint)
++      && Array.isArray(o.type_manifest.types) && o.type_manifest.types.length > 0
++      ? o.type_manifest : null,
++    type_manifest_learn: typeof o.type_manifest_learn === 'function' ? o.type_manifest_learn : null,
+     types           : o.types || {},
+     target_session_attrs: tsa(o, url, env),
+     onnotice        : o.onnotice,
+diff --git a/src/connection.js b/src/connection.js
+index 97cc97e1576d6c75f958c66e9cecbf8cd11ed450..c7c5bde114bdf64b0cd212065e6b2c2bdd69d893 100644
+--- a/src/connection.js
++++ b/src/connection.js
+@@ -77,6 +77,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+   let socket = null
+     , cancelMessage
++    , cancelResolve
++    , cancelReject
+     , result = new Result()
+     , incoming = Buffer.alloc(0)
+     , needsTypes = options.fetch_types
+@@ -94,6 +96,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     , serverSignature = null
+     , nextWriteTimer = null
+     , terminated = false
++    , startupComplete = false
+     , incomings = null
+     , results = null
+     , initial = null
+@@ -141,6 +144,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   }
+ 
+   async function cancel({ pid, secret }, resolve, reject) {
++    cancelResolve = resolve
++    cancelReject = reject
+     try {
+       cancelMessage = b().i32(16).i32(80877102).i32(pid).i32(secret).end(16)
+       await connect()
+@@ -168,12 +173,19 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+       return write(toBuffer(q))
+         && !q.describeFirst
+         && !q.cursorFn
+-        && sent.length < max_pipeline
++        // Project patch (porsager/postgres#970): reserve BEFORE the pipeline gate so
++        // `sql.begin`/`sql.reserve` still claim the connection when max_pipeline is 0.
++        // The two terms are side-effect-free booleans apart from onexecute, so the
++        // swap is behaviour-neutral at the default (100) gate.
+         && (!q.options.onexecute || q.options.onexecute(connection))
++        && sent.length < max_pipeline
+     } catch (error) {
+       sent.length === 0 && write(Sync)
+       errored(error)
+-      return true
++      // Project patch: honour the pipeline gate on the error path too. Upstream
++      // returns true here, which keeps the connection 'busy' and lets the next
++      // queued statement be written behind the recovery Sync — a pipeline.
++      return sent.length < max_pipeline
+     }
+   }
+ 
+@@ -278,6 +290,13 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+             : {}
+       )
+     })
++    // TLS replaces the raw socket and removes its cancellation listeners.
++    // Preserve completion so a request owner can retain this cleanup without
++    // waiting until the function's hard timeout after a successful cancel.
++    if (cancelMessage) {
++      socket.once('error', cancelReject)
++      socket.once('close', cancelResolve)
++    }
+     socket.on('secureConnect', connected)
+     socket.on('error', error)
+     socket.on('close', closed)
+@@ -325,6 +344,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+   async function connect() {
+     terminated = false
++    startupComplete = false
+     backendParameters = {}
+     socket || (socket = await createSocket())
+ 
+@@ -350,7 +370,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   }
+ 
+   function reconnect() {
+-    setTimeout(connect, closedDate ? closedDate + delay - performance.now() : 0)
++    setTimeout(connect, closedDate ? Math.max(0, closedDate + delay - performance.now()) : 0)
+   }
+ 
+   function connected() {
+@@ -373,9 +393,20 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     if (connection.queue === queues.connecting && options.host[retries + 1])
+       return
+ 
++    query && finishCancel(query, err)
+     errored(err)
+-    while (sent.length)
+-      queryError(sent.shift(), err)
++    while (sent.length) {
++      const pending = sent.shift()
++      finishCancel(pending, err)
++      queryError(pending, err)
++    }
++  }
++
++  function finishCancel(q, err) {
++    if (!q.cancelCleanup)
++      return
++    err ? q.cancelCleanup.reject(err) : q.cancelCleanup.resolve()
++    q.cancelCleanup = null
+   }
+ 
+   function errored(err) {
+@@ -518,6 +549,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   }
+ 
+   function ReadyForQuery(x) {
++    query && finishCancel(query)
++    startupComplete = true
+     query && query.options.simple && query.resolve(results || result)
+     query = results = null
+     result = new Result()
+@@ -536,8 +569,15 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+         return fetchArrayTypes()
+       }
+ 
+-      initial !== true && execute(initial)
++      // A cancelled initial query has never claimed backend state. After
++      // startup/type discovery, return its socket to the pool instead of
++      // executing nothing and leaving the pool permanently connecting.
+       options.shared.retries = retries = 0
++      if (initial.cancelled) {
++        initial = null
++        return onopen(connection)
++      }
++      initial !== true && execute(initial)
+       initial = null
+       return
+     }
+@@ -741,15 +781,54 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+ 
+   async function fetchArrayTypes() {
+     needsTypes = false
+-    const types = await new Query([`
++    // A single statement retains the upstream startup/ReadyForQuery ordering.
++    // On mismatch it returns normal discovery rows in the same snapshot.
++    const manifest = options.type_manifest
++    const catalog = `
+       select b.oid, b.typarray
+       from pg_catalog.pg_type a
+       left join pg_catalog.pg_type b on b.oid = a.typelem
+       where a.typcategory = 'A'
+       group by b.oid, b.typarray
+       order by b.oid
+-    `], [], execute)
+-    types.forEach(({ oid, typarray }) => addArrayType(oid, typarray))
++    `
++    const types = await new Query([manifest ? `
++      with catalog as materialized (${catalog}), identity as (
++        select pg_catalog.md5(current_database() || chr(10)
++          || current_setting('server_version_num') || chr(10)
++          || coalesce(string_agg(coalesce(oid::text, 'null') || ':'
++            || coalesce(typarray::text, 'null'), ',' order by oid), ''))
++          = '${manifest.fingerprint}' as matched from catalog
++      )
++      select oid, typarray from catalog where not (select matched from identity)
++      union all
++      select 0::oid, 0::oid where (select matched from identity)
++    ` : catalog], [], execute)
++    const seeded = manifest && types.length === 1 && types[0].oid === 0 && types[0].typarray === 0
++    if (manifest) {
++      const stats = options.shared.typeManifestStats ||
++        (options.shared.typeManifestStats = { checks: 0, hits: 0, fallbacks: 0, rows: 0 })
++      stats.checks++
++      stats.hits += seeded ? 1 : 0
++      stats.fallbacks += seeded ? 0 : 1
++      stats.rows += types.length
++      if (!seeded && stats.fallbacks === 1)
++        console.warn('[db:type-map] catalog mismatch; retaining discovery for this client')
++      if (!seeded && typeof options.type_manifest_learn === 'function') {
++        // These rows are the live catalogue. The caller may turn them into a
++        // manifest so later sockets validate against it instead of repeating
++        // discovery until the configured one is regenerated.
++        try {
++          const learned = options.type_manifest_learn(types.map(({ oid, typarray }) => ({ oid, typarray })))
++          if (learned && /^[a-f0-9]{32}$/.test(learned.fingerprint)
++            && Array.isArray(learned.types) && learned.types.length > 0)
++            options.type_manifest = learned
++        } catch (_) {
++          // Learning is only an optimisation; discovery already succeeded.
++        }
++      }
++    }
++    ;(seeded ? manifest.types : types).forEach(({ oid, typarray }) => addArrayType(oid, typarray))
+   }
+ 
+   function addArrayType(oid, typarray) {
+@@ -786,6 +865,12 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+   function ErrorResponse(x) {
+     query && (query.cursorFn || query.describeFirst) && write(Sync)
+     const error = Errors.postgres(parseError(x))
++    // Preserve SQLSTATE. Only the actual pre-ReadyForQuery authentication
++    // phase can authorize replay; the same message from SQL must not retry.
++    if (!startupComplete && initial && !query && error.code === '08006'
++        && error.severity_local === 'FATAL'
++        && error.message === '(EAUTHTIMEOUT) timeout while waiting for message')
++      error.postgres_js_pre_dispatch = true
+     query && query.retried
+       ? errored(query.retried)
+       : query && query.prepared && retryRoutines.has(error.routine)
+diff --git a/src/index.js b/src/index.js
+index 0573e2bc3fc1217b4572ebf30c83b81b0e909f07..4c41a8bd3327d4c5c430e9a0357bec5a0f596fa2 100644
+--- a/src/index.js
++++ b/src/index.js
+@@ -210,9 +210,7 @@ function Postgres(a, b) {
+       })
+ 
+     move(c, reserved)
+-    c.reserved = () => queue.length
+-      ? c.execute(queue.shift())
+-      : move(c, reserved)
++    c.reserved = () => drainReserved(c, queue)
+     c.reserved.release = true
+ 
+     const sql = Sql(handler)
+@@ -224,6 +222,8 @@ function Postgres(a, b) {
+     return sql
+ 
+     function handler(q) {
++      if (q.cancelled)
++        return
+       c.queue === full
+         ? queue.push(q)
+         : c.execute(q) || move(c, full)
+@@ -289,6 +289,8 @@ function Postgres(a, b) {
+ 
+       function handler(q) {
+         q.catch(e => uncaughtError || (uncaughtError = e))
++        if (q.cancelled)
++          return
+         c.queue === full
+           ? queries.push(q)
+           : c.execute(q) || move(c, full)
+@@ -298,10 +300,22 @@ function Postgres(a, b) {
+     function onexecute(c) {
+       connection = c
+       move(c, reserved)
+-      c.reserved = () => queries.length
+-        ? c.execute(queries.shift())
+-        : move(c, reserved)
++      c.reserved = () => drainReserved(c, queries)
++    }
++  }
++
++  // Cancellation rejects a not-yet-dispatched query immediately, but the
++  // root cancel() queue cannot remove entries in a transaction/reserve queue.
++  // Skip those entries here so the next statement (especially rollback) runs.
++  function drainReserved(c, queue) {
++    while (queue.length) {
++      const q = queue.shift()
++      if (q.cancelled)
++        continue
++      c.execute(q)
++      return
+     }
++    move(c, reserved)
+   }
+ 
+   function move(c, queue) {
+@@ -326,6 +340,11 @@ function Postgres(a, b) {
+   }
+ 
+   function handler(query) {
++    // A deadline may cancel a lazy query before its first then(). It must
++    // never consume an open/closed slot when the thenable is later observed.
++    if (query.cancelled)
++      return
++
+     if (ending)
+       return query.reject(Errors.connection('CONNECTION_ENDED', options, options))
+ 
+@@ -347,7 +366,12 @@ function Postgres(a, b) {
+   }
+ 
+   function cancel(query) {
+-    return new Promise((resolve, reject) => {
++    // The cancel socket can close before ErrorResponse/Sync/ReadyForQuery on
++    // the original connection. Serverless cleanup must own both exchanges.
++    const ready = query.state
++      ? new Promise((resolve, reject) => { query.cancelCleanup = { resolve, reject } })
++      : Promise.resolve()
++    const sent = new Promise((resolve, reject) => {
+       query.state
+         ? query.active
+           ? Connection(options).cancel(query.state, resolve, reject)
+@@ -359,6 +383,7 @@ function Postgres(a, b) {
+           resolve()
+         )
+     })
++    return Promise.all([sent, ready]).then(() => {})
+   }
+ 
+   async function end({ timeout = null } = {}) {
+@@ -484,6 +509,12 @@ function parseOptions(a, b) {
+       ...o.connection,
+       ...Object.entries(query).reduce((acc, [k, v]) => (k in defaults || (acc[k] = v), acc), {})
+     },
++    // Accept only explicit objects, never URL/env strings. The application
++    // validates manifest integrity; the driver also excludes SQL injection.
++    type_manifest   : o.type_manifest && /^[a-f0-9]{32}$/.test(o.type_manifest.fingerprint)
++      && Array.isArray(o.type_manifest.types) && o.type_manifest.types.length > 0
++      ? o.type_manifest : null,
++    type_manifest_learn: typeof o.type_manifest_learn === 'function' ? o.type_manifest_learn : null,
+     types           : o.types || {},
+     target_session_attrs: tsa(o, url, env),
+     onnotice        : o.onnotice,
+diff --git a/types/index.d.ts b/types/index.d.ts
+index 8989ff4789458d3b3f0e3335134337dd627cedb9..de7c86a1b2bdd735423bc4a0a5fb1ef10260e7f6 100644
+--- a/types/index.d.ts
++++ b/types/index.d.ts
+@@ -113,6 +113,23 @@ interface BaseOptions<T extends Record<string, postgres.PostgresType>> {
+    * @default true
+    */
+   fetch_types: boolean;
++  /** Project opt-in patch: validate a seeded array map at each connection. */
++  type_manifest: { fingerprint: string; types: { oid: number | null; typarray: number | null }[] } | null;
++  /**
++   * Project patch: called with the discovered catalogue when a socket's
++   * `type_manifest` does not match. A returned manifest replaces
++   * `type_manifest` for this client's later sockets.
++   */
++  type_manifest_learn: ((types: { oid: number | null; typarray: number | null }[]) =>
++    { fingerprint: string; types: { oid: number | null; typarray: number | null }[] } | undefined) | null;
++  /**
++   * Project patch: upstream accepts this option at runtime (parseOptions int
++   * key) but omits it from the typings. Max statements pipelined onto one
++   * connection ahead of its ReadyForQuery; 0 = strictly one in flight.
++   * @default 100
++   */
++  max_pipeline: number;
++
+   /**
+    * Publications to subscribe to (only relevant when calling `sql.subscribe()`)
+    * @default 'alltables'

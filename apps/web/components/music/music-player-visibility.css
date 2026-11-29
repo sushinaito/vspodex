@@ -1,0 +1,52 @@
+/* Hide duplicate BGM bar chrome while keeping the offscreen YouTube iframe
+   host rendered at >=200x200px (WebKit blocks first-tap playback if any iframe
+   ancestor uses `display: none` — see music_mobile_hidden_iframe_blocks_start.md).
+   NEVER apply `display: none` to `.ts-music-player` or `.ts-music-player__stage`. */
+
+.ts-music-player[data-chrome-hidden='true'][data-expanded='false'] {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  min-height: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ts-music-player[data-chrome-hidden='true'][data-expanded='false'] > :not(.ts-music-player__stage) {
+  display: none;
+}
+
+@media (min-width: 901px) {
+  .ts-body:has(.ts-music-player[data-chrome-hidden='true'][data-expanded='false']) .ts-cs-sidebar {
+    padding-bottom: 1.2rem;
+  }
+  .ts-body:has(.ts-music-player[data-chrome-hidden='true'][data-expanded='false']) .ts-cs-main {
+    padding-bottom: 2rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .ts-music-player[data-mobile-hero-visible='true'][data-expanded='false'] {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    min-height: 0;
+    width: 0;
+    height: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .ts-music-player[data-mobile-hero-visible='true'][data-expanded='false'] > :not(.ts-music-player__stage) {
+    display: none;
+  }
+
+  .ts-body:has(.ts-music-player[data-chrome-hidden='true'][data-expanded='false']) .ts-cs-main,
+  .ts-body:has(.ts-music-player[data-mobile-hero-visible='true'][data-expanded='false']) .ts-cs-main {
+    padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  }
+}

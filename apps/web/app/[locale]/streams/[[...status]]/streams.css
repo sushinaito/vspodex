@@ -1,0 +1,225 @@
+/*
+ * Unified streams browse (/streams, /streams/live, /streams/upcoming).
+ *
+ * The header, empty state, rescue rows and pager come from the shared
+ * collection chrome (`.ts-coll-*`), the filter bar styles itself
+ * (`.ts-afb*`) and the cards are the console grid (`.ts-cs-grid`) — all in
+ * globals.css. Only the status segmented control lives here. It borrows the
+ * home category rail's anatomy (`.ts-catrail__tabs` / `.ts-cat`: bg-3 tray,
+ * 1px line, 4px pad, accent-soft selected tab, mono tnum count) so the two
+ * status switchers read as siblings. Colours are `--ts-*` tokens, so light
+ * theme needs no per-rule variant.
+ */
+
+.ts-streams-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin: 0 0 1.25rem;
+  padding: 4px;
+  background: var(--ts-bg-3);
+  border: 1px solid var(--ts-line);
+  border-radius: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ts-streams-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 34px;
+  padding: 0 0.95rem;
+  border-radius: 7px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ts-ink-soft);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 160ms ease, color 160ms ease;
+}
+.ts-streams-tab:hover { color: var(--ts-ink); }
+.ts-streams-tab.is-on {
+  background: var(--ts-accent-soft);
+  color: var(--ts-accent-text);
+  font-weight: 600;
+}
+.ts-streams-tab__count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ts-ink-mute-text);
+}
+.ts-streams-tab.is-on .ts-streams-tab__count {
+  color: var(--ts-accent-text);
+  opacity: 0.72;
+}
+
+/* Phones: the tray spans the column and the three tabs split it evenly, so
+   the control doubles as the page's section header at a glance. 44px rows
+   match the rest of the touch sizing in globals.css. */
+@media (max-width: 640px) {
+  .ts-streams-tabs {
+    display: flex;
+    width: 100%;
+  }
+  .ts-streams-tab {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 0.6rem;
+    font-size: 0.85rem;
+  }
+}
+
+/*
+ * Today's and tomorrow's timetable (upcoming tab, first page). Text-first on
+ * purpose: start time, channel, title on one line, so a phone's first screen
+ * and a crawler's HTML read as a schedule. The two days sit side by side
+ * when the column is wide enough and stack otherwise, so the block fills the
+ * width it is given rather than floating in a centred box.
+ */
+.ts-timetable {
+  margin: 0 0 clamp(1.5rem, 3vw, 2.25rem);
+}
+.ts-timetable__head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  margin: 0 0 0.75rem;
+}
+.ts-timetable__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ts-ink);
+}
+.ts-timetable__zone {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ts-ink-mute-text);
+}
+.ts-timetable__days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 0.75rem;
+}
+.ts-timetable__day {
+  min-width: 0;
+  background: var(--ts-bg-2);
+  border: 1px solid var(--ts-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ts-timetable__dayhead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ts-ink);
+  background: var(--ts-bg-3);
+  border-bottom: 1px solid var(--ts-line);
+}
+.ts-timetable__rel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ts-accent-text);
+}
+.ts-timetable__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ts-timetable__row {
+  display: grid;
+  grid-template-columns: 3.1rem minmax(0, 10rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.9rem;
+  border-top: 1px solid var(--ts-line);
+}
+.ts-timetable__row:first-child { border-top: 0; }
+.ts-timetable__time {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ts-ink);
+}
+.ts-timetable__channel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ts-ink-soft);
+  text-decoration: none;
+}
+.ts-timetable__channel img,
+.ts-timetable__avatar-fallback {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ts-timetable__avatar-fallback {
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.65rem;
+  background: var(--ts-bg-3);
+  color: var(--ts-ink-soft);
+}
+.ts-timetable__name,
+.ts-timetable__title-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-timetable__title-link {
+  min-width: 0;
+  font-size: 0.85rem;
+  color: var(--ts-ink);
+  text-decoration: none;
+}
+.ts-timetable__channel:hover .ts-timetable__name,
+.ts-timetable__title-link:hover { text-decoration: underline; }
+.ts-timetable__tag {
+  margin-right: 0.4rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--ts-ink-soft);
+  background: var(--ts-bg-3);
+  border: 1px solid var(--ts-line);
+}
+.ts-timetable__empty {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.85rem;
+  color: var(--ts-ink-mute-text);
+}
+
+/* Phones: time in its own column, channel above the title beside it, so a
+   long title still shows most of itself and every row is a 44px+ target. */
+@media (max-width: 640px) {
+  .ts-timetable__row {
+    grid-template-columns: 3rem minmax(0, 1fr);
+    grid-template-areas: 'time channel' 'time title';
+    row-gap: 0.15rem;
+    padding: 0.55rem 0.8rem;
+  }
+  .ts-timetable__time { grid-area: time; align-self: start; padding-top: 0.1rem; }
+  .ts-timetable__channel { grid-area: channel; }
+  .ts-timetable__title-link { grid-area: title; }
+}

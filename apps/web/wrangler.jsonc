@@ -1,0 +1,222 @@
+// Cloudflare Workers deployment of the web app (OpenNext). Build and deploy
+// with `pnpm cf:deploy`; runbook: docs/runbook-cloudflare-workers.md.
+// Secrets (DATABASE_URL, INTERNAL_API_SECRET, WEBSUB_SECRET, YOUTUBE_API_KEYS,
+// TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET) live in `wrangler secret`, never here.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vspodex-web",
+  "main": "cloudflare/worker.mjs",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  // Custom domains create their own proxied DNS records in the vspodex.app
+  // zone. The apex is answered by cloudflare/worker.mjs with a 308 to www.
+  "routes": [
+    { "pattern": "www.vspodex.app", "custom_domain": true },
+    { "pattern": "vspodex.app", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  // Supabase Postgres sits in AWS ap-southeast-1. Renders issue several
+  // sequential queries, so run the Worker beside the database (as Vercel's
+  // sin1 region did); static assets are still served from every edge.
+  // Measured before pinning: watch page 6–8s from local-NRT.
+  "placement": { "mode": "targeted", "region": "aws:ap-southeast-1" },
+  // Per-request CPU containment, not a monthly spend cap. Cloudflare permits
+  // occasional overruns; actual Workers CPU must be measured independently.
+  "limits": { "cpu_ms": 3000 },
+  "ratelimits": [
+    { "name": "PRODUCT_USAGE_RATE_LIMITER", "namespace_id": "4101", "simple": { "limit": 30, "period": 60 } },
+    // Per-IP (/64) fairness layer of the D1 search guard (cloudflare/search-budget.ts);
+    // inert while PostgreSQL serves.
+    { "name": "SEARCH_PAGE_LIMITER", "namespace_id": "4103", "simple": { "limit": 10, "period": 60 } },
+    { "name": "SEARCH_TYPEAHEAD_LIMITER", "namespace_id": "4104", "simple": { "limit": 60, "period": 60 } },
+    // Burst guard for the news MCP endpoint; the database caps are the write limit.
+    { "name": "NEWS_MCP_RATE_LIMITER", "namespace_id": "4107", "simple": { "limit": 60, "period": 60 } }
+  ],
+  // Issues groups exceptions, 5xx responses and console.error output; it does
+  // not depend on Workers Logs (the logs only add diagnostic context). The
+  // Cloudflare build has no server-side Sentry. Keep issues.enabled here: a
+  // dashboard toggle is undone by the next Wrangler deploy. Source maps are
+  // remapped out of band (no request CPU). Issues is free during the open
+  // beta; revisit pricing when it ends.
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    // WebSub callback URLs carry a scoped verification capability.
+    "redact_query_string": true,
+    "issues": { "enabled": true }
+  },
+  "upload_source_maps": true,
+  "hyperdrive": [
+    // vspodex-db → Supabase direct endpoint, caching disabled, 10 origin conns.
+    { "binding": "HYPERDRIVE", "id": "00000000000000000000000000000001" }
+  ],
+  "kv_namespaces": [
+    { "binding": "NEXT_INC_CACHE_KV", "id": "00000000000000000000000000000002" }
+  ],
+  "d1_databases": [
+    {
+      "binding": "PRODUCT_USAGE_DB",
+      "database_name": "vspodex-product-usage",
+      "database_id": "00000000-0000-4000-8000-000000000003",
+      "migrations_dir": "cloudflare/migrations/product-usage"
+    },
+    {
+      "binding": "NEXT_TAG_CACHE_D1",
+      "database_name": "vspodex-next-tag-cache",
+      "database_id": "00000000-0000-4000-8000-000000000004"
+    },
+    // D1 application database (cutover gates G6/G8). Schema and data come only from
+    // the copy tool; the site serves from it (APP_DATABASE_BACKEND below).
+    { "binding": "APP_DB", "database_name": "vspodex-app", "database_id": "00000000-0000-4000-8000-000000000005" },
+    // Search rows-read ledger (cloudflare/search-budget.ts); read only on D1. Apply
+    // its migration by hand before the flip; search refuses on D1 without it.
+    { "binding": "SEARCH_BUDGET_DB", "database_name": "vspodex-search-budget", "database_id": "00000000-0000-4000-8000-000000000006", "migrations_dir": "cloudflare/migrations/search-budget" },
+    // News & events (/events), written only by /api/news/mcp (cloudflare/news-mcp.ts).
+    // Apply its migration by hand before the deploy that reads it.
+    { "binding": "NEWS_DB", "database_name": "vspodex-news", "database_id": "00000000-0000-4000-8000-000000000007", "migrations_dir": "cloudflare/migrations/news" }
+  ],
+  // Release-note screenshots (/admin/updates). One bucket for both envs because
+  // they share the notes table; served publicly from media.vspodex.app.
+  "r2_buckets": [{ "binding": "UPDATES_MEDIA", "bucket_name": "vspodex-updates-media" }, { "binding": "SUBTITLE_OBJECTS", "bucket_name": "vspodex-subtitle-objects" }],
+  "durable_objects": {
+    "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "vspodex-web" }],
+  // Staging uses the same artifact with isolated OpenNext storage. Before
+  // deploying, verify the zone rule restricts staging.vspodex.app to the
+  // current test machine. See docs/runbook-cloudflare-budget.md.
+  "env": {
+    "staging": {
+      "name": "vspodex-web-staging",
+      "ratelimits": [
+        { "name": "PRODUCT_USAGE_RATE_LIMITER", "namespace_id": "4102", "simple": { "limit": 30, "period": 60 } },
+        // Per-IP (/64) fairness layer of the D1 search guard (cloudflare/search-budget.ts);
+        // the rows ledger below is the cost limit.
+        { "name": "SEARCH_PAGE_LIMITER", "namespace_id": "4105", "simple": { "limit": 10, "period": 60 } },
+        { "name": "SEARCH_TYPEAHEAD_LIMITER", "namespace_id": "4106", "simple": { "limit": 60, "period": 60 } },
+        { "name": "NEWS_MCP_RATE_LIMITER", "namespace_id": "4108", "simple": { "limit": 60, "period": 60 } }
+      ],
+      "workers_dev": false,
+      "preview_urls": false,
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
+      "routes": [{ "pattern": "staging.vspodex.app", "custom_domain": true }],
+      "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "00000000000000000000000000000001" }],
+      "kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "00000000000000000000000000000008" }],
+      "d1_databases": [
+        { "binding": "NEXT_TAG_CACHE_D1", "database_name": "vspodex-staging-next-tag-cache", "database_id": "00000000-0000-4000-8000-000000000009" },
+        { "binding": "D1_ROSTER_DB", "database_name": "vspodex-d1-roster-pilot", "database_id": "00000000-0000-4000-8000-000000000010" },
+        { "binding": "PRODUCT_USAGE_DB", "database_name": "vspodex-staging-product-usage", "database_id": "00000000-0000-4000-8000-000000000011", "migrations_dir": "cloudflare/migrations/product-usage" },
+        // D1 application database for the staging rehearsal (docs/runbook-d1-full-copy.md).
+        // Schema and data come only from the copy tool; staging serves the site
+        // from it (APP_DATABASE_BACKEND below, gate G7).
+        { "binding": "APP_DB", "database_name": "vspodex-staging-app", "database_id": "00000000-0000-4000-8000-000000000012" },
+        // Search rows-read ledger (cloudflare/search-budget.ts). Apply its migration
+        // by hand before a deploy that reads it; search refuses on D1 without it.
+        { "binding": "SEARCH_BUDGET_DB", "database_name": "vspodex-staging-search-budget", "database_id": "00000000-0000-4000-8000-000000000013", "migrations_dir": "cloudflare/migrations/search-budget" },
+        // News & events (/events); see the production entry.
+        { "binding": "NEWS_DB", "database_name": "vspodex-staging-news", "database_id": "00000000-0000-4000-8000-000000000014", "migrations_dir": "cloudflare/migrations/news" }
+      ],
+      "r2_buckets": [{ "binding": "UPDATES_MEDIA", "bucket_name": "vspodex-updates-media" }, { "binding": "SUBTITLE_OBJECTS", "bucket_name": "vspodex-subtitle-objects-staging" }],
+      "durable_objects": { "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }] },
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "vspodex-web-staging" }],
+      "vars": {
+        "PRODUCT_USAGE_ENABLED": "1",
+        "PRODUCT_USAGE_SCOPE": "preview",
+        "CAMPAIGN_POLL_SCOPE": "preview",
+        "NEXT_REGIONAL_CACHE_NAMESPACE": "vspodex-staging",
+        "UPDATES_MEDIA_BASE_URL": "https://media.vspodex.app",
+        // Opt-in only after bounded source/readback validation. Expires after 15 minutes.
+        "D1_ROSTER_TRIAL_ENABLED": "0",
+        "D1_ROSTER_TRIAL_SNAPSHOT": "",
+        "D1_ROSTER_TRIAL_VERIFIED_AT": "",
+        "CF_RESPONSE_CACHE_ENABLED": "1",
+        "WEB_QUOTA_SAVINGS_ENABLED": "1",
+        "WEB_PUBLIC_READ_CACHE_ENABLED": "1",
+        // Runtime-only for private subtitle Storage reads: storageConfig() reads
+        // process.env, which on Workers holds only these vars and secrets.
+        "SUPABASE_URL": "https://projectrefplaceholdr.supabase.co",
+        "NEXT_PUBLIC_SITE_URL": "https://www.vspodex.app",
+        "VSPODEX_DOMAIN_REDIRECTS": "1",
+        "WATCH_COLLAB_REFRESH_ENABLED": "0",
+        "EXTERNAL_LIVE_PAGES_ENABLED": "1",
+        "YOUTUBE_DAILY_QUOTA_LIMIT": "1",
+        // Private signed D1 transport (/api/internal/d1) for the copy tool. Also
+        // needs the D1_WORKER_SECRET secret; closed without it. Not a backend switch.
+        "D1_WORKER_ENABLED": "1",
+        "D1_WORKER_ORIGIN": "https://staging.vspodex.app",
+        "D1_WORKER_NAMESPACE": "vspodex-staging-app",
+        "APP_DB_NAMESPACE": "vspodex-staging-app",
+        // Cutover gate G7: staging serves the site from APP_DB, pinned to the re-copy
+        // G5' (2026-10-06, catalog 886ddfdd after 0119/0121). The Worker refuses any
+        // other import identity (cloudflare/native-backend.ts). Production keeps
+        // PostgreSQL until the separate flip (gate G8).
+        "APP_DATABASE_BACKEND": "d1",
+        "D1_IMPORT_SNAPSHOT_ID": "staging-g5b-20261006",
+        // Note storage ceiling for D1 (lib/notes/limits.ts). The 460,000,000-byte
+        // default guards the Supabase free tier; D1 samples its own size (the G5 copy
+        // is 739 MB), so with the default every note create is refused. 4 GiB, the
+        // subtitle publisher's D1 ceiling. Only a Worker that serves from D1 sets it.
+        "NOTE_DATABASE_CEILING_BYTES": "4294967296",
+        // D1 search caps in rows read (docs/runbook-cloudflare-budget.md). Small on
+        // staging so hosted checks are cheap; in-flight must not exceed the hour cap.
+        // The client key is the SEARCH_BUDGET_KEY secret, never a var.
+        "SEARCH_BUDGET_DAY_ROWS": "20000000",
+        "SEARCH_BUDGET_HOUR_ROWS": "10000000",
+        "SEARCH_BUDGET_CLIENT_DAY_ROWS": "8000000",
+        "SEARCH_BUDGET_INFLIGHT_ROWS": "10000000"
+      }
+    }
+  },
+  "vars": {
+    "PRODUCT_USAGE_ENABLED": "1",
+    "PRODUCT_USAGE_SCOPE": "production",
+    "CAMPAIGN_POLL_SCOPE": "production",
+    "NEXT_REGIONAL_CACHE_NAMESPACE": "vspodex-production",
+    "UPDATES_MEDIA_BASE_URL": "https://media.vspodex.app",
+    // Only production edits release notes: staging shares the table, not the cache.
+    "RELEASE_NOTES_EDITABLE": "1",
+    "CF_RESPONSE_CACHE_ENABLED": "1",
+    "WEB_QUOTA_SAVINGS_ENABLED": "1",
+    "WEB_PUBLIC_READ_CACHE_ENABLED": "1",
+    // Runtime-only for private subtitle Storage reads: storageConfig() reads
+    // process.env, which on Workers holds only these vars and secrets.
+    "SUPABASE_URL": "https://projectrefplaceholdr.supabase.co",
+    "NEXT_PUBLIC_SITE_URL": "https://www.vspodex.app",
+    "VSPODEX_DOMAIN_REDIRECTS": "1",
+    "WATCH_COLLAB_REFRESH_ENABLED": "1",
+    "EXTERNAL_LIVE_PAGES_ENABLED": "1",
+    "YOUTUBE_DAILY_QUOTA_LIMIT": "60000",
+    // Private signed D1 transport (/api/internal/d1) for the copy tool and, after
+    // the cutover, the worker. Also needs the D1_WORKER_SECRET secret; closed
+    // without it. Not a backend switch.
+    "D1_WORKER_ENABLED": "1",
+    "D1_WORKER_ORIGIN": "https://www.vspodex.app",
+    "D1_WORKER_NAMESPACE": "vspodex-app",
+    "APP_DB_NAMESPACE": "vspodex-app",
+    // Cutover gate G8: production serves the site from APP_DB, pinned to the copy
+    // exported, imported and verified at the 2026-10-08 03:00 JST cutover. The
+    // Worker refuses any other import identity (cloudflare/native-backend.ts).
+    // Never deploy or roll back to a version from before the flip
+    // (docs/runbook-cloudflare-workers.md, "Rollback").
+    "APP_DATABASE_BACKEND": "d1",
+    "D1_IMPORT_SNAPSHOT_ID": "prod-20261008-a",
+    // Note storage ceiling for D1 (lib/notes/limits.ts; as on staging, #1406). The
+    // 460,000,000-byte default guards Supabase; D1 samples its own size (≈739 MB),
+    // so without this every note create is refused. Set only with the flip: on
+    // PostgreSQL it would lift the Supabase guard, so a revert removes both.
+    "NOTE_DATABASE_CEILING_BYTES": "4294967296",
+    // D1 search caps in rows read (docs/runbook-cloudflare-budget.md); read only on
+    // D1. The client key is the SEARCH_BUDGET_KEY secret, never a var.
+    "SEARCH_BUDGET_DAY_ROWS": "200000000",
+    "SEARCH_BUDGET_HOUR_ROWS": "60000000",
+    "SEARCH_BUDGET_CLIENT_DAY_ROWS": "40000000",
+    "SEARCH_BUDGET_INFLIGHT_ROWS": "20000000"
+  }
+}

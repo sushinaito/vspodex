@@ -1,0 +1,41 @@
+{
+  "name": "@tsukimi/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./subtitle-objects": {
+      "types": "./subtitle-objects.d.mts",
+      "import": "./subtitle-objects.mjs",
+      "default": "./subtitle-objects.mjs"
+    },
+    "./native-storage-context": "./src/native-storage-context.ts",
+    "./d1": "./src/d1/index.ts",
+    "./d1/native-identity": "./src/d1/native-identity.ts",
+    "./d1/remote": "./src/d1/remote.ts",
+    "./d1/correction-deadline": "./src/d1/correction-deadline.ts",
+    "./d1/correction-roster": "./src/d1/correction-roster.ts",
+    "./d1/remote-handler": "./src/d1/remote-handler.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@noble/hashes": "1.8.0",
+    "@opentelemetry/api": "1.9.1",
+    "@tsukimi/platform": "workspace:*",
+    "@vercel/functions": "3.9.7",
+    "drizzle-orm": "0.45.2",
+    "postgres": "3.4.5"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.14",
+    "typescript": "5.6.3",
+    "vitest": "2.1.4"
+  }
+}

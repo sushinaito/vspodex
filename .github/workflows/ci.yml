@@ -1,0 +1,85 @@
+name: CI
+
+# One job per pull request and per push to main. Keep the build check present
+# even for docs PRs: step-level selection avoids a missing/pending required check.
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Allow the 5m PostgreSQL step to finish after the earlier checks, including
+    # cleanup overhead. Nov 6–16 those checks took 9.3–14.6 min before that step
+    # (`pnpm test` 6.8–11.1 min), and 8+ runs hit the old 16-minute limit inside
+    # it: 14.6 + 5 + 0.6 cleanup ≈ 20 min, plus ~4 min for test growth.
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          # Production web runtime; exercise the real installed driver on it.
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - name: Select checks
+        id: checks
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci/plan.mjs
+      - name: Enable pnpm
+        if: steps.checks.outputs.validate == 'true'
+        run: corepack enable pnpm && corepack prepare pnpm@9.15.0 --activate
+      - name: Install
+        if: steps.checks.outputs.validate == 'true'
+        run: pnpm install --frozen-lockfile --prefer-offline
+      - name: Runtime recovery wire regression
+        id: recovery
+        if: steps.checks.outputs.postgres == 'true'
+        timeout-minutes: 1
+        run: |
+          mkdir -p output/runtime-recovery
+          # Always collect both results, even when a harness self-test fails.
+          set +e
+          timeout --signal=KILL 15s node --test scripts/ci/runtime-recovery-check.test.mjs > output/runtime-recovery/harness-tests.tap 2>&1
+          harness_status=$?
+          node scripts/ci/runtime-recovery-check.mjs
+          wire_status=$?
+          cat output/runtime-recovery/harness-tests.tap
+          test "$harness_status" -eq 0 && test "$wire_status" -eq 0
+      - name: Runtime recovery failure evidence
+        if: failure() && steps.recovery.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: runtime-recovery-${{ github.sha }}
+          path: output/runtime-recovery/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Typecheck
+        if: steps.checks.outputs.validate == 'true'
+        run: pnpm typecheck
+      # Keep the warning ratchet in the package script so local/CI agree.
+      - name: Lint (web)
+        if: steps.checks.outputs.validate == 'true'
+        run: pnpm lint
+      - name: Test (workspace and scripts)
+        if: steps.checks.outputs.validate == 'true'
+        run: pnpm test
+      # Same placeholders as ci:local, with no hosted DB or Sentry uploads.
+      - name: Build (web and worker)
+        if: steps.checks.outputs.validate == 'true'
+        run: pnpm build:ci
+      # Real concurrent writers need two PostgreSQL connections; PGlite alone
+      # cannot validate the transaction locks. Reuse this job, no service fleet.
+      - name: PostgreSQL writer integration (changed paths)
+        if: steps.checks.outputs.postgres == 'true'
+        timeout-minutes: 5
+        run: pnpm test:postgres

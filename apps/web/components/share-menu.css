@@ -1,0 +1,193 @@
+/* Scoped styling for share menus, quick-share buttons, and watch escape overlays. */
+.ts-share-menu {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* max-height is set inline to the safe area; scroll inside it. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid var(--ts-line-strong);
+  background: var(--ts-bg-elev, var(--ts-bg-2));
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+}
+
+.ts-share-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ts-ink);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.ts-share-menu__item:hover,
+.ts-share-menu__item:focus-visible {
+  background: var(--ts-bg-3);
+  color: var(--ts-ink);
+  outline: none;
+}
+
+.ts-share-menu__item svg {
+  flex: 0 0 auto;
+  color: var(--ts-ink-soft);
+}
+
+.ts-md-reader__share-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.ts-md-reader__share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ts-line-strong);
+  background: var(--ts-bg-2);
+  color: var(--ts-ink);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.ts-md-reader__share-btn:hover {
+  border-color: var(--ts-accent);
+  color: var(--ts-accent-text);
+  background: var(--ts-accent-soft);
+}
+
+.ts-watch-channel-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+}
+
+.ts-watch-channel-group .ts-fav {
+  flex-shrink: 0;
+}
+
+/* Hide the channel + follow wrapper in focused desktop theater / multiview
+   layouts, matching globals.css:3072 (.ts-watch-channel) while restoring the
+   details row on phones (mobile-watch.css:697, 725). */
+body.theater-mode .ts-watch-channel-group {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  body.theater-mode #watch-shell.ts-watch-mobile .ts-watch-channel-group {
+    display: flex;
+  }
+
+  .ts-watch-mobile .ts-watch-channelrow:has(.ts-watch-actions--stream) > .ts-watch-channel-group {
+    flex: 1 1 100%;
+  }
+}
+
+/* Zero-quota YouTube embed onError escape card */
+.ts-yt-player-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.ts-yt-error-card {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(10 10 11 / 0.9);
+  color: #f4f4f5;
+}
+
+.ts-yt-error-card__inner {
+  max-width: 440px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1.25rem;
+  border-radius: 12px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: #141418;
+  text-align: center;
+}
+
+.ts-yt-error-card__title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.ts-yt-error-card__hint {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #b4b4be;
+}
+
+.ts-yt-error-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.ts-yt-error-card__primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0.5rem 0.95rem;
+  border-radius: 8px;
+  background: var(--ts-accent);
+  color: var(--ts-accent-on);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ts-yt-error-card__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.48rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  background: transparent;
+  color: #e4e4e7;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ts-yt-error-card__btn:hover {
+  background: rgb(255 255 255 / 0.08);
+}

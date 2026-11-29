@@ -1,0 +1,51 @@
+{
+  "name": "VspoDex",
+  "short_name": "VspoDex",
+  "id": "/",
+  "scope": "/",
+  "description": "VspoDex 是 ぶいすぽっ！（VSpo!）專用粉絲站，聚合成員 YouTube / Twitch 開播狀態、直播時間表、存檔、聊天室與音樂播放清單。",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0b",
+  "theme_color": "#0a0a0b",
+  "icons": [
+    {
+      "src": "/brand/vspodex-mark-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/vspodex-mark-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Events",
+      "short_name": "Events",
+      "description": "VSPO! news, collabs, merch & birthdays",
+      "url": "/events"
+    },
+    {
+      "name": "Subtitles",
+      "short_name": "Subtitles",
+      "description": "AI-translated solo stream archives (zh-Hant)",
+      "url": "/subtitles"
+    },
+    {
+      "name": "Channels",
+      "short_name": "Channels",
+      "description": "Browse the full VSPO! member roster",
+      "url": "/channels"
+    },
+    {
+      "name": "Music",
+      "short_name": "Music",
+      "description": "Curated VSPO! song playlists",
+      "url": "/music"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
+import {tmpdir} from 'node:os';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {buildSchema} from './schema.mjs';
+const root=fileURLToPath(new URL('../../',import.meta.url)),catalog=JSON.parse(readFileSync(new URL('./fixtures/application-catalog.json',import.meta.url)));
+const hashes={'web-category-index-source.ts':'8aac8ea9163e42c5d341a87dc44e8e4f9479d74b9783c9befc7b9bb8a096c8f8','web-category-directory-source.ts':'62f41b2aaa5b419effc5ff9d3f7c9de25cb1d6e0a389a0ed1b01b7066b0e6846'};
+for(const [file,hash]of Object.entries(hashes))assert.equal(createHash('sha256').update(readFileSync(root+'scripts/d1-migration/fixtures/'+file)).digest('hex'),hash);
+const req=createRequire(new URL('../../packages/db/package.json',import.meta.url)),web=createRequire(new URL('../../apps/web/package.json',import.meta.url)),tools=createRequire(web.resolve('wrangler/package.json'));
+const {PGlite}=req('@electric-sql/pglite'),{drizzle}=req('drizzle-orm/pglite'),id=n=>'bc000000-0000-4000-8000-'+String(n).padStart(12,'0'),q=s=>'"'+s.replaceAll('"','""')+'"';
+test('actual category directory preserves PostgreSQL source on local workerd',async t=>{
+ const dir=mkdtempSync(tmpdir()+'/d1-category-directory-'),savedFetch=globalThis.fetch;let pg,mf,calls=0,reads=0,writes=0,bytes=0,sqlMs=0,mutate,charges=[];
+ const f={pg:null,pgCalls:0,caches:[]};globalThis.__categoryDirectory=f;
+ try{
+  globalThis.fetch=async()=>{throw Error('Unadmitted provider request')};
+  const bundled=await tools('esbuild').build({stdin:{resolveDir:root,contents:`export * as index from './apps/web/app/api/categories/index/route.ts';export * as originalIndex from 'source:index';export * as current from './apps/web/lib/streams/category-directory.ts';export * as original from 'source:category';export {withNativeWebStorage} from './apps/web/lib/db/native-web-context.ts';export {POSTGRES_TEXT_PROFILE} from './packages/db/src/d1/postgres-trigram.ts';export {withQueryAbort} from './packages/db/src/query-abort.ts';`},bundle:true,write:false,format:'esm',platform:'node',tsconfig:root+'apps/web/tsconfig.json',banner:{js:"import {createRequire as fixtureRequire} from 'node:module';const require=fixtureRequire(import.meta.url);"},plugins:[{name:'offline',setup(b){
+   b.onResolve({filter:/^source:/},a=>({path:a.path.slice(7),namespace:'source'}));b.onLoad({filter:/.*/,namespace:'source'},a=>({contents:readFileSync(root+'scripts/d1-migration/fixtures/'+(a.path==='index'?'web-category-index-source.ts':'web-category-directory-source.ts'),'utf8'),loader:'ts',resolveDir:root+'apps/web/lib/streams'}));
+   const aliases={'@tsukimi/db':'db','@/lib/cached-query':'cache','next/server':'next',postgres:'pg'};
+   b.onResolve({filter:/.*/},a=>aliases[a.path]?{path:aliases[a.path],namespace:'offline'}:null);b.onLoad({filter:/.*/,namespace:'offline'},a=>({resolveDir:root,contents:({db:`export * from './packages/db/src/index.ts';export function getDb(){const f=globalThis.__categoryDirectory;f.pgCalls++;if(!f.pg)throw Error('Forbidden PostgreSQL fallback');return f.pg}`,cache:'export function cachedQuery(fn,key,options){globalThis.__categoryDirectory.caches.push({key,options});return fn}',next:'export const NextResponse={json:(body,init)=>Response.json(body,init)}',pg:'export default function(){throw Error("Forbidden PostgreSQL connection")}'})[a.path]}));
+  }}]});writeFileSync(dir+'/runtime.mjs',bundled.outputFiles[0].text);const r=await import(pathToFileURL(dir+'/runtime.mjs'));
+  pg=new PGlite();for(const en of catalog.enums)await pg.exec('CREATE TYPE '+q(en.name)+' AS ENUM('+en.labels.map(x=>"'"+x+"'").join(',')+')');
+  for(const name of ['channel','stream','stream_classification','category_art']){const table=catalog.tables.find(t=>t.name===name),defs=table.columns.map(c=>q(c.name)+' '+c.type+(c.nullable?'':' NOT NULL')+(c.default?' DEFAULT '+c.default:''));for(const c of table.constraints.filter(c=>['p','u','c'].includes(c.kind)))defs.push(c.definition.replace(/ NOT VALID$/,''));await pg.exec('CREATE TABLE '+q(name)+'('+defs.join(',')+')');}
+  const pgDb=drizzle(pg),db=new Proxy(pgDb,{get(target,key){if(key==='execute')return async query=>(await target.execute(query)).rows;return Reflect.get(target,key,target);}}),{Miniflare,convertV4MiniflareOptions}=tools('miniflare');mf=new Miniflare({...convertV4MiniflareOptions({cf:false,workers:[{name:'stream-core',modules:true,script:'export default{fetch(){return new Response("offline")}}',compatibilityDate:'2026-09-01',d1Databases:{DB:'core-local'}}]}),telemetry:{enabled:false}});const d1=await mf.getD1Database('DB');for(const s of buildSchema(catalog,{allowIncompleteForLocalTests:true}).statements)await d1.prepare(s.sql).run();
+  const binding={prepare:sql=>d1.prepare(sql),batch:async ss=>{calls++;const rows=await d1.batch(ss);for(const row of rows){reads+=row.meta.rows_read;writes+=row.meta.rows_written;sqlMs+=Number(row.meta.duration??0);}bytes+=Buffer.byteLength(JSON.stringify(rows));charges.push(...rows.map(r=>({reads:r.meta.rows_read,bytes:Buffer.byteLength(JSON.stringify(r)),sqlMs:Number(r.meta.duration??0),returned:r.results.length})));return mutate?mutate(rows):rows;}};
+  const options={binding,namespace:'stream-core-fixture',textProfile:r.POSTGRES_TEXT_PROFILE.id,similarityThreshold:0.3,postingBudget:10000};
+  const native=fn=>r.withNativeWebStorage(options,fn),source=async fn=>{f.pg=db;try{return await fn();}finally{f.pg=null;}};
+  const resetMeter=()=>{calls=reads=writes=bytes=sqlMs=0;charges=[];f.pgCalls=0;mutate=null;};
+  const put=async(name,rows)=>{const table=catalog.tables.find(t=>t.name===name);for(const row of rows){const keys=Object.keys(row);await pg.query('INSERT INTO '+name+'('+keys.map(q).join(',')+')VALUES('+keys.map((_,i)=>'$'+(i+1)).join(',')+')',keys.map(k=>row[k]));await d1.prepare('INSERT INTO public__'+name+'('+keys.map(q).join(',')+')VALUES('+keys.map(()=>'?').join(',')+')').bind(...keys.map(k=>{const c=table.columns.find(c=>c.name===k),v=row[k];return v===null?null:c.type==='boolean'?Number(v):c.type.endsWith('[]')||c.type==='jsonb'?JSON.stringify(v):v;})).run();}};
+  const reset=async()=>{for(const name of ['stream_classification','stream','category_art','channel'])await d1.prepare('DELETE FROM public__'+name).run();await pg.exec('TRUNCATE stream_classification,stream,category_art,channel');resetMeter();};
+  const seed=async()=>{
+   await put('channel',Array.from({length:12},(_,i)=>({id:id(i+1),slug:'member-'+i,display_name:'Member '+i,primary_platform:'youtube',is_active:i!==10,review_status:i===11?'pending':'approved'})));
+   await put('stream',Array.from({length:24},(_,i)=>({id:id(200+i),channel_id:id(i%12+1),platform:'youtube',platform_video_id:'video-'+i,title:'配信 '+i,status:i<12?'live':'ended',is_hidden:i===20,has_archive:i!==21,actual_start_at:'2026-09-29T'+String(i).padStart(2,'0')+':00:00.000000Z',actual_end_at:i>=12?'2026-09-30T00:00:00.000000Z':null,topic_slug:i===4?'freechat':null,thumbnail_url:i%3===0?null:'https://fixture.test/'+i})));
+   await put('stream_classification',Array.from({length:24},(_,i)=>({stream_id:id(200+i),stream_type:i===4?'chat':i===5?'singing':'gaming',confidence:0.9,model:'fixture',raw_json:{},game_canonical:i%4===0?' İSTANBUL ':i%4===1?'İstanbul':i%4===2?'ゲームΣ':'ゲームσ'})));
+   await put('category_art',[{game_key:'istanbul',box_art_url:'https://fixture.test/art',source:'twitch'}]);
+  };
+  const compare=async()=>{const start=performance.now();const expected=await source(()=>r.original.listCategoryDirectory());const sourceMs=performance.now()-start;resetMeter();const at=performance.now();const actual=await native(()=>r.current.listCategoryDirectory());assert.deepEqual(actual,expected);assert.equal(f.pgCalls,0);assert.equal(writes,0);return{actual,sourceMs,nativeMs:performance.now()-at};};
+  await t.test('totals/live mode, visibility/freechat, art/mosaics and exact cache contracts match source',async()=>{
+   await seed();const{actual}=await compare();assert.ok(actual.some(r=>r.key==='type:freechat'));assert.ok(actual.find(r=>r.key==='game:istanbul').boxArtUrl);assert.ok(calls<=5);assert.deepEqual(f.caches.slice(0,3),f.caches.slice(3));t.diagnostic(JSON.stringify({case:'mixed24rows',calls,reads,writes,bytes,sqlMs}));
+  });
+  await t.test('category index keeps raw grouping before trim, all visible statuses, mode and 3600s header',async()=>{
+   const expected=await source(()=>r.originalIndex.GET());const body=await expected.json();resetMeter();const actual=await native(()=>r.index.GET());const result=await actual.json();
+   // Source orders only by count; equal-count group order is unspecified.
+   const canonical=rows=>rows.toSorted((a,b)=>b.count-a.count||a.label.localeCompare(b.label));
+   assert.deepEqual(canonical(result.games),canonical(body.games));assert.ok(result.games.every((g,i,a)=>i===0||a[i-1].count>=g.count));// One header for both backends, raised from 300 s to 3600 s by the search guard (#1361); the frozen source still says 300.
+   assert.equal(actual.headers.get('cache-control'),'public, s-maxage=3600, stale-while-revalidate=86400');assert.equal(expected.headers.get('cache-control'),'public, s-maxage=300, stale-while-revalidate=86400');assert.equal(calls,1);assert.equal(f.pgCalls,0);assert.equal(writes,0);
+  });
+  await t.test('aged snapshot merge and live top8-before3 unique channels retain source semantics',async()=>{
+   const games=await source(()=>r.original.loadGameTotals(db)),types=await source(()=>r.original.loadTypeTotals(db));
+   await put('stream',Array.from({length:9},(_,i)=>({id:id(400+i),channel_id:id(i===0?2:1),platform:'youtube',platform_video_id:'new-'+i,title:'Live',status:'live',actual_start_at:'2026-09-30T00:00:0'+i+'.000000Z',thumbnail_url:'https://fixture.test/live'+i})));
+   await put('stream_classification',Array.from({length:9},(_,i)=>({stream_id:id(400+i),stream_type:'gaming',confidence:0.9,model:'fixture',raw_json:{},game_canonical:'New Game'})));
+   const compared=await compare();assert.equal(compared.actual.find(t=>t.key==='game:new game').liveChannels.length,1);const live=await source(()=>r.original.loadLiveCategoryTiles(db));assert.deepEqual(r.current.mergeCategoryDirectory(games,types,live),r.original.mergeCategoryDirectory(games,types,live));assert.equal(live.find(t=>t.key==='new game').candidates.length,8);
+   await reset();await compare();assert.equal(calls,4);
+  });
+  await t.test('real30000 archive/900 distinct spellings keeps source output with projected bounded costs',async()=>{
+   await reset();await seed();await pg.query("INSERT INTO stream(id,channel_id,platform,platform_video_id,title,description,status,actual_start_at,actual_end_at,has_archive,thumbnail_url)SELECT ('cd000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,$1,'youtube','bulk-'||n,'配信 '||n,repeat('x',2048),'ended','2026-09-28T10:00:00Z'::timestamptz+n*interval '1 microsecond','2026-09-28T12:00:00Z'::timestamptz+n*interval '1 microsecond',true,'https://fixture.test/bulk-'||n FROM generate_series(1,30000)n",[id(1)]);
+   await d1.prepare("WITH RECURSIVE ns(n)AS(VALUES(1)UNION ALL SELECT n+1 FROM ns WHERE n<30000)INSERT INTO public__stream(id,channel_id,platform,platform_video_id,title,description,status,actual_start_at,actual_end_at,has_archive,thumbnail_url)SELECT 'cd000000-0000-4000-8000-'||printf('%012d',n),?,'youtube','bulk-'||n,'配信 '||n,printf('%.*c',2048,'x'),'ended','2026-09-28T10:00:00.'||printf('%06d',n)||'Z','2026-09-28T12:00:00.'||printf('%06d',n)||'Z',1,'https://fixture.test/bulk-'||n FROM ns").bind(id(1)).run();
+   await pg.query("INSERT INTO stream_classification(stream_id,stream_type,confidence,model,raw_json,game_canonical)SELECT id,'gaming',0.9,'fixture','{}'::jsonb,'ゲームΣ'||(substring(platform_video_id from 6)::int%900) FROM stream WHERE platform_video_id LIKE 'bulk-%'");
+   await d1.prepare("INSERT INTO public__stream_classification(stream_id,stream_type,confidence,model,raw_json,game_canonical)SELECT id,'gaming',0.9,'fixture','{}','ゲームΣ'||(CAST(substr(platform_video_id,6)AS INTEGER)%900) FROM public__stream WHERE platform_video_id GLOB 'bulk-*'").run();
+   const measured=await compare();assert.equal(calls,5);assert.ok(reads<1000000,'reads '+reads);assert.ok(bytes<400000,'bytes '+bytes);const games=measured.actual.filter(t=>t.kind==='game');assert.ok(games.length>=900);assert.equal(games.filter(g=>g.thumbs.length&&g.live===0).length,48);assert.ok(games.every(g=>g.thumbs.length<=4));t.diagnostic(JSON.stringify({case:'directory30000rows900games',calls,reads,writes,bytes,sqlMs,charges,sourceMs:measured.sourceMs,nativeMs:measured.nativeMs,count:measured.actual.length}));
+   const expected=await source(async()=>(await r.originalIndex.GET()).json());resetMeter();const response=await native(()=>r.index.GET());const result=await response.json();const norm=rows=>rows.toSorted((a,b)=>b.count-a.count||a.label.localeCompare(b.label));assert.deepEqual(norm(result.games),norm(expected.games));assert.ok(reads<300000);assert.ok(bytes<200000);assert.equal(calls,1);t.diagnostic(JSON.stringify({case:'index30000rows900games',calls,reads,writes,bytes,sqlMs,count:result.games.length}));
+  });
+  await t.test('default PostgreSQL and bad receipts preserve backend isolation without retries',async()=>{
+   assert.deepEqual(await source(()=>r.current.listCategoryDirectory()),await source(()=>r.original.listCategoryDirectory()));
+   for(const corrupt of [()=>{throw Error('unknown outcome')},rows=>[{...rows[0],success:false}],rows=>[{...rows[0],meta:{...rows[0].meta,rows_read:null}}],rows=>[{...rows[0],meta:{...rows[0].meta,rows_written:1}}],rows=>[{...rows[0],results:[{pad:'x'.repeat(2100000)}]}]]){resetMeter();mutate=corrupt;await assert.rejects(native(()=>r.current.listCategoryDirectory()));assert.equal(calls,1);assert.equal(f.pgCalls,0);}
+   resetMeter();await assert.rejects(native(()=>r.withQueryAbort(AbortSignal.abort(),()=>r.current.listCategoryDirectory())));assert.equal(calls,0);
+  });
+ }finally{globalThis.fetch=savedFetch;delete globalThis.__categoryDirectory;await mf?.dispose();await pg?.close();rmSync(dir,{recursive:true,force:true});}
+});

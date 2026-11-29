@@ -1,0 +1,8 @@
+{
+  "capture-frame.mjs": "745e8c029e68a3fae99605cfe2ca4298c1168df5d1c36c631cd86fdf50ee5116",
+  "coverage.mjs": "23e938d0f29e091f9babf2aa8491407415a03c02fe2b991598e49471f09944e8",
+  "daily-sync.mjs": "62e172caddec438b173e30fd9b2a7ea92df0f00c74eaff773b06c89313f39475",
+  "discovery.mjs": "764eaa3c0c98e231f2df0aedda42b1a2760e5122d5bc76697db790fb8f886689",
+  "find-collaborators.mjs": "07639df5e7ba19add9bcbf68c22ac5b163a6ded0ca70972161906fec00d6cd7f",
+  "reverse-cache.sql": "74c0d62d189a2ad9eb349512a2a06c2c321ec50f7af17d08173c8a85ab8bbe2e"
+}

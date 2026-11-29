@@ -1,0 +1,109 @@
+# Render Blueprint for the Tsubaki polling daemon.
+#
+# This deploys apps/worker as a Render "Web Service" — NOT a "Background
+# Worker", which is paid-only on Render's free plan. Despite the name, the
+# service's actual job is the long-running poll loop in src/cli/serve.ts;
+# the HTTP listener exists only to (a) satisfy Render's port-binding
+# requirement, (b) answer Render's deploy health check at /health, and
+# (c) keep the process warm via .github/workflows/keep-alive.yml pinging
+# every 5 min. Pattern documented in apps/worker/src/cli/serve.ts.
+#
+# Free tier reminders (https://render.com/docs/free):
+#   - Singleton (no horizontal scale)
+#   - 512 MB RAM, 0.1 vCPU
+#   - Spins down after 15 min of zero inbound traffic — keep-alive defeats this
+#   - 750 instance-hr/mo cap (744h = a full 31-day month with no margin)
+#   - Ephemeral filesystem (state lives in Supabase, fine)
+#
+# To bootstrap: in Render dashboard → New → Blueprint → connect this repo.
+# Render will read this file and prompt for the `sync: false` env vars
+# (DATABASE_URL, YOUTUBE_API_KEYS, TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET).
+# See docs/runbook-render.md for the full bootstrap walkthrough.
+services:
+  - type: web
+    name: tsubaki-worker
+    runtime: node
+    # Singapore is the closest Render region to Supabase ap-southeast-1.
+    # Frankfurt/Oregon would add ~150ms to every DB roundtrip.
+    region: singapore
+    plan: free
+    branch: main
+    # Build from repo root so pnpm sees the workspace. --filter installs only
+    # `worker` and its workspace deps (skips apps/web's Next.js build deps).
+    # --prod=false is critical: Render sets NODE_ENV=production by default,
+    # which makes pnpm skip devDependencies — meaning tsup/tsx/typescript
+    # don't install and the next `pnpm --filter worker build` errors with
+    # `tsup: not found`. Forcing --prod=false at install time is the cleanest
+    # way to keep tsup in apps/worker/devDependencies (not deps) without
+    # promoting build tooling into the runtime image.
+    #
+    # NO MIGRATION STEP HERE — AND THAT IS DELIBERATE. There is no migrator on
+    # this project; migrations are hand-authored SQL applied BY HAND before the
+    # deploy that needs them (docs/runbook-migrations.md). The deploy does NOT
+    # gate on schema: ship worker code that reads a column you haven't applied
+    # and the build goes green, then the daemon throws "column does not exist".
+    buildCommand: |
+      corepack enable && corepack prepare pnpm@9.15.0 --activate
+      pnpm install --prod=false --frozen-lockfile --filter worker... --filter @tsukimi/db
+      pnpm --filter worker build
+    startCommand: node apps/worker/dist/index.js serve
+    # Render polls this on deploy and considers the new instance unhealthy
+    # if it doesn't return 200 within 5 min. /health uses the process-local
+    # poll heartbeat (with a startup grace) rather than DB MAX(last_polled_at),
+    # which could be advanced by an unrelated Vercel WebSub callback.
+    healthCheckPath: /health
+    # Auto-deploy is OFF in the Render dashboard, and the dashboard's own
+    # build/start settings override this file once the service exists (the
+    # live build command was still `--frozen-lockfile=false` on 2026-09-02;
+    # mirror any change here into Settings → Build Command by hand). A
+    # release to `main` does NOT redeploy the worker — POST the saved deploy
+    # hook (docs/agent-context/render_worker_autodeploy_off.md).
+    autoDeploy: false
+    envVars:
+      # Set in Render dashboard. Use the Supavisor pooler (port 6543) URL,
+      # NOT the direct Supabase host — Render's egress is IPv4-only and the
+      # direct host is IPv6-only since Supabase's 2024 deprecation.
+      - key: DATABASE_URL
+        sync: false
+      - key: YOUTUBE_API_KEYS
+        sync: false
+      - key: TWITCH_CLIENT_ID
+        sync: false
+      - key: TWITCH_CLIENT_SECRET
+        sync: false
+      # Optional — only needed if WebSub callback (apps/web) and worker need
+      # to share a secret for cross-service trust.
+      - key: WEBSUB_SECRET
+        sync: false
+      # Web origin + HMAC secret for /api/internal/revalidate. After every
+      # poll tick that changed DB state, the worker pings the web app to
+      # invalidate the `streams` cache tag. Without these, home-page lag
+      # stretches to ~75s after the worker writes new viewer counts /
+      # status transitions. INTERNAL_API_SECRET must match Vercel's value.
+      - key: PUBLIC_APP_URL
+        sync: false
+      - key: INTERNAL_API_SECRET
+        sync: false
+      # Discord notification webhooks (apps/worker/src/lib/discord-notify.ts).
+      # DISCORD_WEBHOOK_URL is the fallback for every kind; the two per-kind
+      # overrides exist so "went live" and "scheduled a stream" can land in
+      # different Discord channels. All optional — with none set, the daemon
+      # warns once and outbox rows age out as 'skipped_stale' rather than
+      # accumulating. A webhook URL is a bearer credential (anyone holding it
+      # can post to the channel), hence sync: false.
+      - key: DISCORD_WEBHOOK_URL
+        sync: false
+      - key: DISCORD_WEBHOOK_URL_LIVE
+        sync: false
+      - key: DISCORD_WEBHOOK_URL_SCHEDULED
+        sync: false
+      # Tunables — match the CF Worker's tested values. Keep an eye on the
+      # detection-gap p50 in the watcher routine; if it stays elevated, raise
+      # POLL_BATCH_SIZE (the daemon has no per-tick CPU quota, only steady
+      # 0.1 vCPU, so larger batches just take longer wall-time per tick).
+      - key: POLL_BATCH_SIZE
+        value: "8"
+      - key: POLL_TICK_MS
+        value: "30000"
+      - key: NODE_ENV
+        value: production

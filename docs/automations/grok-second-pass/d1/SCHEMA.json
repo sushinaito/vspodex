@@ -1,0 +1,747 @@
+{
+  "version": 1,
+  "scheduled": {
+    "channel": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "slug": "text",
+        "display_name": "text",
+        "description": "text",
+        "country": "text",
+        "primary_platform": "platform",
+        "avatar_url": "text",
+        "banner_url": "text",
+        "is_active": "boolean",
+        "review_status": "review_status",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone",
+        "accent_color": "text",
+        "generation": "text",
+        "legacy_team": "text",
+        "debut_date": "text",
+        "birthday": "text",
+        "x_handle": "text",
+        "signature_games": "text[]",
+        "aliases": "text[]",
+        "fanmark": "text",
+        "sub_x_handle": "text",
+        "media_refreshed_at": "timestamp with time zone"
+      }
+    },
+    "channel_platform_link": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "channel_id": "uuid",
+        "platform": "platform",
+        "platform_channel_id": "text",
+        "platform_handle": "text",
+        "discovered_at": "timestamp with time zone",
+        "last_polled_at": "timestamp with time zone",
+        "poll_interval_seconds": "integer",
+        "websub_expires_at": "timestamp with time zone",
+        "websub_subscribe_attempted_at": "timestamp with time zone",
+        "last_successful_poll_at": "timestamp with time zone",
+        "poll_lease_owner": "uuid",
+        "poll_lease_expires_at": "timestamp with time zone"
+      }
+    },
+    "channel_playlist": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "channel_id": "uuid",
+        "platform": "platform",
+        "platform_playlist_id": "text",
+        "title": "text",
+        "description": "text",
+        "thumbnail_url": "text",
+        "item_count": "integer",
+        "is_hidden": "boolean",
+        "refreshed_at": "timestamp with time zone",
+        "created_at": "timestamp with time zone"
+      }
+    },
+    "channel_playlist_item": {
+      "keys": [
+        "playlist_id",
+        "position"
+      ],
+      "columns": {
+        "playlist_id": "uuid",
+        "position": "integer",
+        "platform_video_id": "text",
+        "title": "text",
+        "thumbnail_url": "text",
+        "stream_id": "uuid"
+      }
+    },
+    "chat_event": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "stream_id": "uuid",
+        "action_id": "text",
+        "event_type": "text",
+        "author_channel_id": "text",
+        "author_display_name": "text",
+        "author_photo_url": "text",
+        "author_channel_uuid": "uuid",
+        "is_owner": "boolean",
+        "is_moderator": "boolean",
+        "is_verified": "boolean",
+        "message": "text",
+        "amount_micros": "bigint",
+        "currency": "text",
+        "body_background_color": "text",
+        "ts_emitted": "timestamp with time zone",
+        "ts_offset_seconds": "integer",
+        "raw_json": "jsonb",
+        "created_at": "timestamp with time zone"
+      }
+    },
+    "chat_ingest_state": {
+      "keys": [
+        "stream_id"
+      ],
+      "columns": {
+        "stream_id": "uuid",
+        "mode": "text",
+        "status": "text",
+        "started_at": "timestamp with time zone",
+        "ended_at": "timestamp with time zone",
+        "last_event_ts": "timestamp with time zone",
+        "total_messages_seen": "integer",
+        "unique_chatters_seen": "integer",
+        "peak_messages_per_minute": "integer",
+        "sc_totals_by_currency": "jsonb",
+        "events_persisted": "integer",
+        "error_message": "text",
+        "updated_at": "timestamp with time zone"
+      }
+    },
+    "clip_channel": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "platform": "platform",
+        "platform_channel_id": "text",
+        "platform_handle": "text",
+        "display_name": "text",
+        "avatar_url": "text",
+        "description": "text",
+        "license_number": "text",
+        "license_agency": "text",
+        "license_verified_at": "timestamp with time zone",
+        "language": "text",
+        "language_source": "text",
+        "review_status": "review_status",
+        "uploads_playlist_id": "text",
+        "last_upload_at": "timestamp with time zone",
+        "last_polled_at": "timestamp with time zone",
+        "discovered_via": "text",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone",
+        "websub_expires_at": "timestamp with time zone",
+        "websub_subscribe_attempted_at": "timestamp with time zone",
+        "last_rss_polled_at": "timestamp with time zone",
+        "language_confidence": "real",
+        "language_classifier_version": "text"
+      }
+    },
+    "clip_video": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "clip_channel_id": "uuid",
+        "platform": "platform",
+        "platform_video_id": "text",
+        "title": "text",
+        "description": "text",
+        "thumbnail_url": "text",
+        "duration_seconds": "integer",
+        "is_short": "boolean",
+        "published_at": "timestamp with time zone",
+        "language": "text",
+        "source_stream_id": "uuid",
+        "source_platform_video_id": "text",
+        "source_channel_id": "uuid",
+        "license_number": "text",
+        "attribution_method": "text",
+        "status": "text",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone",
+        "metadata_language": "text",
+        "audio_language": "text",
+        "detected_language": "text",
+        "detected_language_source": "text",
+        "language_confidence": "real",
+        "language_classifier_version": "text",
+        "view_count": "bigint",
+        "view_count_updated_at": "timestamp with time zone",
+        "source_start_seconds": "integer",
+        "source_end_seconds": "integer",
+        "span_method": "text",
+        "span_confidence": "real",
+        "source_platform": "platform"
+      }
+    },
+    "clip_video_talent": {
+      "keys": [
+        "clip_video_id",
+        "channel_id"
+      ],
+      "columns": {
+        "clip_video_id": "uuid",
+        "channel_id": "uuid",
+        "is_primary": "boolean",
+        "published_at": "timestamp with time zone"
+      }
+    },
+    "external_stream": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "external_streamer_id": "uuid",
+        "platform": "platform",
+        "platform_video_id": "text",
+        "title": "text",
+        "description": "text",
+        "thumbnail_url": "text",
+        "status": "stream_status",
+        "scheduled_start_at": "timestamp with time zone",
+        "actual_start_at": "timestamp with time zone",
+        "actual_end_at": "timestamp with time zone",
+        "detected_via_stream_id": "uuid",
+        "expires_at": "timestamp with time zone",
+        "last_polled_at": "timestamp with time zone",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone",
+        "watch_status_checked_at": "timestamp with time zone"
+      }
+    },
+    "external_streamer": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "raw_name": "text",
+        "display_name": "text",
+        "platform": "text",
+        "channel_url": "text",
+        "platform_handle": "text",
+        "platform_channel_id": "text",
+        "avatar_url": "text",
+        "first_seen_stream_id": "uuid",
+        "review_status": "review_status",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone",
+        "secondary_platform": "text",
+        "secondary_handle": "text",
+        "secondary_channel_id": "text",
+        "secondary_channel_url": "text",
+        "aliases": "text[]"
+      }
+    },
+    "llm_model_exhaustion": {
+      "keys": [
+        "model",
+        "day"
+      ],
+      "columns": {
+        "model": "text",
+        "day": "date",
+        "reset_at": "timestamp with time zone",
+        "marked_at": "timestamp with time zone"
+      }
+    },
+    "mlingo_sync": {
+      "keys": [
+        "code"
+      ],
+      "columns": {
+        "code": "text",
+        "data": "jsonb",
+        "updated": "bigint",
+        "created_at": "timestamp with time zone"
+      }
+    },
+    "performance": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "song_id": "uuid",
+        "primary_channel_id": "uuid",
+        "platform": "platform",
+        "platform_video_id": "text",
+        "performance_type": "text",
+        "title_raw": "text",
+        "released_at": "timestamp with time zone",
+        "duration_seconds": "integer",
+        "thumbnail_url": "text",
+        "is_archived_stream": "boolean",
+        "source_stream_id": "uuid",
+        "is_active": "boolean",
+        "review_status": "review_status",
+        "classifier_score": "real",
+        "classifier_reason": "text",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone"
+      }
+    },
+    "performance_performer": {
+      "keys": [
+        "performance_id",
+        "channel_id",
+        "role"
+      ],
+      "columns": {
+        "performance_id": "uuid",
+        "channel_id": "uuid",
+        "role": "text"
+      }
+    },
+    "song": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "canonical_title": "text",
+        "romanized_title": "text",
+        "original_artist": "text",
+        "song_type": "text",
+        "release_year": "integer",
+        "language": "text",
+        "is_vspo_original": "boolean",
+        "external_ids": "jsonb",
+        "notes": "text",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone"
+      }
+    },
+    "song_tag": {
+      "keys": [
+        "song_id",
+        "tag"
+      ],
+      "columns": {
+        "song_id": "uuid",
+        "tag": "text"
+      }
+    },
+    "stream": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "channel_id": "uuid",
+        "platform": "platform",
+        "platform_video_id": "text",
+        "title": "text",
+        "description": "text",
+        "status": "stream_status",
+        "scheduled_start_at": "timestamp with time zone",
+        "actual_start_at": "timestamp with time zone",
+        "actual_end_at": "timestamp with time zone",
+        "thumbnail_url": "text",
+        "concurrent_viewers": "integer",
+        "is_hidden": "boolean",
+        "is_members_only": "boolean",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone",
+        "topic_slug": "text",
+        "game_name_raw": "text",
+        "has_archive": "boolean",
+        "hidden_reason": "text",
+        "youtube_evidence": "smallint",
+        "title_observed_at": "timestamp with time zone",
+        "title_observed_hash": "text"
+      }
+    },
+    "stream_classification": {
+      "keys": [
+        "stream_id"
+      ],
+      "columns": {
+        "stream_id": "uuid",
+        "stream_type": "text",
+        "game_canonical": "text",
+        "resolved_topic_slug": "text",
+        "confidence": "real",
+        "model": "text",
+        "raw_json": "jsonb",
+        "classified_at": "timestamp with time zone"
+      }
+    },
+    "stream_classify_block": {
+      "keys": [
+        "stream_id",
+        "model"
+      ],
+      "columns": {
+        "stream_id": "uuid",
+        "model": "text",
+        "reason": "text",
+        "blocked_at": "timestamp with time zone",
+        "expires_at": "timestamp with time zone"
+      }
+    },
+    "stream_collaborator": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "stream_id": "uuid",
+        "raw_name": "text",
+        "matched_channel_id": "uuid",
+        "match_score": "real",
+        "confidence": "real",
+        "review_status": "review_status",
+        "created_at": "timestamp with time zone",
+        "external_streamer_id": "uuid",
+        "source": "text",
+        "external_youtube_stream_id": "uuid",
+        "external_twitch_stream_id": "uuid"
+      }
+    },
+    "stream_event": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "slug": "text",
+        "title": "text",
+        "event_tag": "text",
+        "detection_method": "text",
+        "starts_at": "timestamp with time zone",
+        "ends_at": "timestamp with time zone",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone",
+        "description": "jsonb",
+        "banner_hidden": "boolean"
+      }
+    },
+    "stream_event_stream": {
+      "keys": [
+        "stream_id"
+      ],
+      "columns": {
+        "stream_id": "uuid",
+        "event_id": "uuid",
+        "added_reason": "text",
+        "added_at": "timestamp with time zone"
+      }
+    },
+    "stream_status_history": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "stream_id": "uuid",
+        "from_status": "stream_status",
+        "to_status": "stream_status",
+        "transitioned_at": "timestamp with time zone"
+      }
+    },
+    "stream_viewer_snapshot": {
+      "keys": [
+        "stream_id",
+        "sampled_at"
+      ],
+      "columns": {
+        "stream_id": "uuid",
+        "sampled_at": "timestamp with time zone",
+        "viewers": "integer"
+      }
+    },
+    "subtitle_job_status": {
+      "keys": [
+        "platform",
+        "platform_video_id"
+      ],
+      "columns": {
+        "platform": "text",
+        "platform_video_id": "text",
+        "stage": "text",
+        "pct": "smallint",
+        "updated_at": "timestamp with time zone"
+      }
+    },
+    "subtitle_track": {
+      "keys": [
+        "platform",
+        "platform_video_id",
+        "target_lang"
+      ],
+      "columns": {
+        "platform": "text",
+        "platform_video_id": "text",
+        "target_lang": "text",
+        "source_lang": "text",
+        "model": "text",
+        "cues": "jsonb",
+        "updated_at": "timestamp with time zone",
+        "revision": "uuid",
+        "payload_key": "text",
+        "payload_sha256": "text",
+        "payload_bytes": "integer",
+        "cue_count": "integer"
+      }
+    },
+    "websub_event": {
+      "keys": [
+        "id"
+      ],
+      "columns": {
+        "id": "uuid",
+        "platform": "platform",
+        "platform_channel_id": "text",
+        "platform_video_id": "text",
+        "published_at": "timestamp with time zone",
+        "received_at": "timestamp with time zone",
+        "processed_at": "timestamp with time zone"
+      }
+    },
+    "worker_job_run": {
+      "keys": [
+        "job_name"
+      ],
+      "columns": {
+        "job_name": "text",
+        "slot_at": "timestamp with time zone",
+        "last_started_at": "timestamp with time zone",
+        "last_finished_at": "timestamp with time zone",
+        "last_status": "text",
+        "last_error": "text",
+        "updated_at": "timestamp with time zone"
+      }
+    },
+    "youtube_quota_usage": {
+      "keys": [
+        "usage_date",
+        "api_key_suffix"
+      ],
+      "columns": {
+        "usage_date": "date",
+        "api_key_suffix": "text",
+        "units_used": "integer",
+        "calls_count": "integer",
+        "updated_at": "timestamp with time zone"
+      }
+    }
+  },
+  "batch": {
+    "channel": {
+      "key": "id",
+      "columns": {
+        "id": "uuid",
+        "slug": "text",
+        "display_name": "text",
+        "description": "text",
+        "country": "text",
+        "primary_platform": "platform",
+        "avatar_url": "text",
+        "banner_url": "text",
+        "is_active": "boolean",
+        "review_status": "review_status",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone",
+        "accent_color": "text",
+        "generation": "text",
+        "legacy_team": "text",
+        "debut_date": "text",
+        "birthday": "text",
+        "x_handle": "text",
+        "signature_games": "text[]",
+        "aliases": "text[]",
+        "fanmark": "text",
+        "sub_x_handle": "text",
+        "media_refreshed_at": "timestamp with time zone"
+      }
+    },
+    "channel_platform_link": {
+      "key": "id",
+      "columns": {
+        "id": "uuid",
+        "channel_id": "uuid",
+        "platform": "platform",
+        "platform_channel_id": "text",
+        "platform_handle": "text",
+        "discovered_at": "timestamp with time zone",
+        "last_polled_at": "timestamp with time zone",
+        "poll_interval_seconds": "integer",
+        "websub_expires_at": "timestamp with time zone",
+        "websub_subscribe_attempted_at": "timestamp with time zone",
+        "last_successful_poll_at": "timestamp with time zone",
+        "poll_lease_owner": "uuid",
+        "poll_lease_expires_at": "timestamp with time zone"
+      }
+    },
+    "external_stream": {
+      "key": "id",
+      "columns": {
+        "id": "uuid",
+        "external_streamer_id": "uuid",
+        "platform": "platform",
+        "platform_video_id": "text",
+        "title": "text",
+        "description": "text",
+        "thumbnail_url": "text",
+        "status": "stream_status",
+        "scheduled_start_at": "timestamp with time zone",
+        "actual_start_at": "timestamp with time zone",
+        "actual_end_at": "timestamp with time zone",
+        "detected_via_stream_id": "uuid",
+        "expires_at": "timestamp with time zone",
+        "last_polled_at": "timestamp with time zone",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone",
+        "watch_status_checked_at": "timestamp with time zone"
+      }
+    },
+    "external_streamer": {
+      "key": "id",
+      "columns": {
+        "id": "uuid",
+        "raw_name": "text",
+        "display_name": "text",
+        "platform": "text",
+        "channel_url": "text",
+        "platform_handle": "text",
+        "platform_channel_id": "text",
+        "avatar_url": "text",
+        "first_seen_stream_id": "uuid",
+        "review_status": "review_status",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone",
+        "secondary_platform": "text",
+        "secondary_handle": "text",
+        "secondary_channel_id": "text",
+        "secondary_channel_url": "text",
+        "aliases": "text[]"
+      }
+    },
+    "stream": {
+      "key": "id",
+      "columns": {
+        "id": "uuid",
+        "channel_id": "uuid",
+        "platform": "platform",
+        "platform_video_id": "text",
+        "title": "text",
+        "description": "text",
+        "status": "stream_status",
+        "scheduled_start_at": "timestamp with time zone",
+        "actual_start_at": "timestamp with time zone",
+        "actual_end_at": "timestamp with time zone",
+        "thumbnail_url": "text",
+        "concurrent_viewers": "integer",
+        "is_hidden": "boolean",
+        "is_members_only": "boolean",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone",
+        "topic_slug": "text",
+        "game_name_raw": "text",
+        "has_archive": "boolean",
+        "hidden_reason": "text",
+        "youtube_evidence": "smallint",
+        "title_observed_at": "timestamp with time zone",
+        "title_observed_hash": "text"
+      }
+    },
+    "stream_classification": {
+      "key": "stream_id",
+      "columns": {
+        "stream_id": "uuid",
+        "stream_type": "text",
+        "game_canonical": "text",
+        "resolved_topic_slug": "text",
+        "confidence": "real",
+        "model": "text",
+        "raw_json": "jsonb",
+        "classified_at": "timestamp with time zone"
+      }
+    },
+    "stream_collaborator": {
+      "key": "id",
+      "columns": {
+        "id": "uuid",
+        "stream_id": "uuid",
+        "raw_name": "text",
+        "matched_channel_id": "uuid",
+        "match_score": "real",
+        "confidence": "real",
+        "review_status": "review_status",
+        "created_at": "timestamp with time zone",
+        "external_streamer_id": "uuid",
+        "source": "text",
+        "external_youtube_stream_id": "uuid",
+        "external_twitch_stream_id": "uuid"
+      }
+    },
+    "stream_event": {
+      "key": "id",
+      "columns": {
+        "id": "uuid",
+        "slug": "text",
+        "title": "text",
+        "event_tag": "text",
+        "detection_method": "text",
+        "starts_at": "timestamp with time zone",
+        "ends_at": "timestamp with time zone",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone",
+        "description": "jsonb",
+        "banner_hidden": "boolean"
+      }
+    },
+    "stream_event_stream": {
+      "key": "stream_id",
+      "columns": {
+        "stream_id": "uuid",
+        "event_id": "uuid",
+        "added_reason": "text",
+        "added_at": "timestamp with time zone"
+      }
+    }
+  },
+  "enums": {
+    "platform": [
+      "youtube",
+      "twitch"
+    ],
+    "review_status": [
+      "pending",
+      "approved",
+      "rejected"
+    ],
+    "stream_status": [
+      "scheduled",
+      "live",
+      "ended"
+    ]
+  }
+}

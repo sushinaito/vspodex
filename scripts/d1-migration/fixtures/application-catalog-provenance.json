@@ -1,0 +1,229 @@
+{
+  "kind": "offline-derived-staging-target",
+  "base": {
+    "file": "/workspace/tsukimi-next/output/d1-database-migration-2026-09-27/catalog.json",
+    "sha256": "5b0ce99fa432fa75734359830520cf70cb344a3991bd992501df06b72f363742"
+  },
+  "migrations": [
+    {
+      "file": "packages/db/migrations/0101_external_live_start_window.sql",
+      "sha256": "25ad87a90e6b874672e2201299ef8fc15390ed6d35b1c173d002d5b5050dbe58"
+    },
+    {
+      "file": "packages/db/migrations/0102_external_twitch_budget.sql",
+      "sha256": "b941744b182bd685cdeffa7135c174510b1a9879b8e0cc35a45f139973b6832e"
+    },
+    {
+      "file": "packages/db/migrations/0103_youtube_comments_reserve.sql",
+      "sha256": "fa5ddd32ef45dbef4082cd0098f5cf6746b5132c4ed8367aebe37d356a1c7c2b"
+    },
+    {
+      "file": "packages/db/migrations/0104_release_notes.sql",
+      "sha256": "fc960aa6783d4b1c0ac8a7a87c44dc6148425db3bc4f9fc4080d11b0891efb81"
+    },
+    {
+      "file": "packages/db/migrations/0105_stream_title_observation.sql",
+      "sha256": "dbbed6c847d2d8f25183e818d6fce4aecf236021c36d106644a617f975790ae1"
+    },
+    {
+      "file": "packages/db/migrations/0106_cr_cup_prediction.sql",
+      "sha256": "c884152e27be88977920ab7844f98beb0ca0e2b227bbd13fbe383a52ef5acd4e"
+    }
+  ],
+  "saved0101Receipt": {
+    "file": "/workspace/tsukimi-next/output/hotfix-release-2026-09-28/sql-after.json",
+    "sha256": "8bee20ef3d30a587a1aff21b86975f2b89d0a7e77845b7748a5f8b2cd6d501e8",
+    "capturedAt": "2026-09-27T16:58:12.845722+00:00",
+    "matchedBodies": [
+      "external_live_observation",
+      "external_live_start_window_until",
+      "request_external_live_event"
+    ],
+    "matchedHostTrigger": true
+  },
+  "sourceCalls": 0,
+  "production0102Verified": false,
+  "targetSha256": "78227df830cefb21f6a514b0fabe9fe3108692deb7521436925053bdd2a39821",
+  "changedFunctions": [
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "name": "external_live_observation",
+      "result": "trigger",
+      "schema": "public",
+      "language": "plpgsql",
+      "settings": [
+        "search_path=pg_catalog, public"
+      ],
+      "arguments": "",
+      "volatility": "v",
+      "definitionMd5": "9583f5e2d9629b6df1ec9ffd4aa57062",
+      "securityDefiner": true
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "name": "external_live_start_window_until",
+      "result": "timestamp with time zone",
+      "schema": "public",
+      "language": "sql",
+      "settings": [
+        "search_path=pg_catalog, public"
+      ],
+      "arguments": "person uuid",
+      "volatility": "s",
+      "definitionMd5": "bd458fc880573a812a0a4fd45eec2ab7",
+      "securityDefiner": false
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "name": "request_external_live_event",
+      "result": "void",
+      "schema": "public",
+      "language": "plpgsql",
+      "settings": [
+        "search_path=pg_catalog, public"
+      ],
+      "arguments": "person uuid, wanted_platform text",
+      "volatility": "v",
+      "definitionMd5": "5512ba200340646852ee87c2944b29c6",
+      "securityDefiner": false
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "name": "reserve_external_twitch",
+      "result": "text",
+      "schema": "public",
+      "language": "plpgsql",
+      "settings": [
+        "search_path=pg_catalog, public"
+      ],
+      "arguments": "p_units integer, p_viewer boolean, p_archive boolean",
+      "volatility": "v",
+      "definitionMd5": "2eba0d707f28369dd7f4006211023372",
+      "securityDefiner": false
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "name": "admit_youtube_request",
+      "result": "jsonb",
+      "schema": "public",
+      "language": "plpgsql",
+      "settings": [
+        "search_path=pg_catalog, public",
+        "lock_timeout=400ms",
+        "statement_timeout=900ms"
+      ],
+      "arguments": "p_bucket text, p_lane text, p_key_suffix text, p_daily_limit integer, p_expected_frame bigint, p_reconcile boolean",
+      "volatility": "v",
+      "definitionMd5": "a237d589f00607cac8356e3aa045471f",
+      "securityDefiner": false
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "name": "reserve_youtube_comments_feature",
+      "result": "text",
+      "schema": "public",
+      "language": "plpgsql",
+      "settings": [
+        "search_path=pg_catalog, public",
+        "lock_timeout=500ms",
+        "statement_timeout=1500ms"
+      ],
+      "arguments": "p_video text, p_key_suffix text, p_daily_limit integer",
+      "volatility": "v",
+      "definitionMd5": "abebfe647f936e5c2867b9f8f8f17757",
+      "securityDefiner": false
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "name": "reserve_youtube_comments_v2",
+      "result": "jsonb",
+      "schema": "public",
+      "language": "plpgsql",
+      "settings": [
+        "search_path=pg_catalog, public",
+        "lock_timeout=400ms",
+        "statement_timeout=900ms"
+      ],
+      "arguments": "p_video text, p_key_suffix text, p_daily_limit integer",
+      "volatility": "v",
+      "definitionMd5": "8bec754dbee27ed2c75a853972c93204",
+      "securityDefiner": false
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "name": "cast_cr_cup_prediction",
+      "result": "text",
+      "schema": "public",
+      "language": "plpgsql",
+      "settings": [
+        "search_path=pg_catalog, public",
+        "lock_timeout=500ms",
+        "statement_timeout=3s"
+      ],
+      "arguments": "p_scope text, p_voter uuid, p_team integer, p_network text",
+      "volatility": "v",
+      "definitionMd5": "6d85ea947b30a9e280487ab1efd31e83",
+      "securityDefiner": false
+    }
+  ],
+  "counts": {
+    "tables": 80,
+    "columns": 661,
+    "functions": 60
+  },
+  "note": "Expected current staging schema; not a fresh hosted capture. Full transfer must attest actual source schema and permissions before activation.",
+  "previousTargetSha256": "ec30ce5dc76b325188dba00d2b620d33b5e5777394c482d0243d06a27b4c2b54",
+  "production0103Verified": false,
+  "commentsDerivation": {
+    "file": "/workspace/tsukimi-next/output/d1-database-migration-2026-09-27/derive-comments-catalog.mjs",
+    "sha256": "3b95c68025d3ae9aa401de7f6e0f0de06b7fb093634d16d72d576d78f2134400",
+    "sourceCalls": 0,
+    "originalCaptureUnchanged": true,
+    "replayPreservesExistingCounters": true
+  },
+  "production0104Verified": false,
+  "releaseNotesDerivation": {
+    "file": "/workspace/tsukimi-next/output/d1-database-migration-2026-09-27/derive-release-notes-catalog.mjs",
+    "sha256": "61889b39820b48de00336f159b11167733decc3b4313daa6a409beb68e251024",
+    "sourceCalls": 0,
+    "originalCaptureUnchanged": true,
+    "replayPreservesExistingEdits": true,
+    "aclScope": "Exact local migration ACL; hosted default grants require final source attestation."
+  },
+  "production0105Verified": false,
+  "titleObservationDerivation": {
+    "file": "/workspace/tsukimi-next/output/d1-database-migration-2026-09-27/derive-title-catalog.mjs",
+    "sha256": "fab69c4e8c3cb95c96601238bf8ef00ebc692bdcbe0423ef03b80cd496081701",
+    "sourceCalls": 0,
+    "originalCaptureUnchanged": true,
+    "replayIdempotent": true,
+    "noDefaultsOrBackfill": true
+  },
+  "production0106Verified": false,
+  "crCupPredictionDerivation": {
+    "file": "/workspace/tsukimi-next/output/d1-database-migration-2026-09-27/derive-cr-cup-catalog.mjs",
+    "sha256": "46128ccc405a498f4ac46ef07f2a6b2def341c9e48ba8c5d87ff019a384bf5fd",
+    "sourceCalls": 0,
+    "originalCaptureUnchanged": true,
+    "replayPreservesExistingVotes": true,
+    "aclScope": "Exact local migration ACL; hosted default grants require final source attestation."
+  }
+}

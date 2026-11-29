@@ -1,0 +1,36 @@
+-- Drop the two anon-readable policies on the channel-playlist tables, taking
+-- them back to the deny-all posture every other table in this DB uses.
+--
+-- `channel_playlist_public_read` and `channel_playlist_item_public_read` were
+-- both `FOR SELECT TO public USING (true)`. They exist in production but in no
+-- migration file and are referenced nowhere in this repo — created out-of-band
+-- and never documented. The Supabase linter never flagged them: a table with a
+-- policy is not `rls_enabled_no_policy`, so a permissive `USING (true)` reads
+-- as "intentionally public" to the advisor. Found by auditing pg_policies
+-- directly while fixing 0039.
+--
+-- Nothing needs them. The channel-playlist read paths
+-- (apps/web/lib/actions/playlists.ts, apps/web/lib/channel-playlists/) all go
+-- through Drizzle on the direct connection as `postgres`, which bypasses RLS.
+-- The only browser-side Supabase client in the monorepo
+-- (apps/web/lib/supabase/client.ts) is auth-only — Google/Discord OAuth in
+-- app/login/page.tsx — and issues no PostgREST data read. apps/collab-vision
+-- does talk to PostgREST, but with the service-role key (also rolbypassrls)
+-- and only against stream / collab_vision_budget / collab_vision_candidates.
+--
+-- Severity was low — the rows are a snapshot of publicly listed YouTube
+-- playlists, and the policies were SELECT-only so writes were already denied.
+-- The cost was 725 + 18,931 rows of unmetered egress readable by anyone
+-- holding the anon key that ships in every page's JS bundle, on a free-tier
+-- project where egress is the binding constraint (see the idle_timeout note in
+-- packages/db/src/index.ts for how much a stray row source can cost here).
+--
+-- Reversible: re-create either policy with
+--   CREATE POLICY <name> ON public.<table> FOR SELECT TO public USING (true);
+--
+-- NOTE: this repo's migration tracking is known-broken, so this file is
+-- applied to production MANUALLY via the Supabase MCP, not via `pnpm db
+-- migrate`. Applied to prod 2026-08-19; committed here for schema parity.
+
+DROP POLICY IF EXISTS channel_playlist_public_read      ON public.channel_playlist;
+DROP POLICY IF EXISTS channel_playlist_item_public_read ON public.channel_playlist_item;

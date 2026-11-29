@@ -1,0 +1,322 @@
+/* /events — VSPO news & events, design B (owner, 2026-10-09). The page adds no
+   colour of its own: the site's greys, with the artwork as the only colour.
+   The featured tile sits on its artwork under a dark scrim, so its text is
+   white in both themes. */
+
+.ts-news-page {
+  --nx-cond: 'Saira Condensed', var(--font-sans), sans-serif;
+  padding-bottom: 80px;
+}
+
+/* ── Shared ─────────────────────────────────────────────── */
+.ts-nx-faces { display: inline-flex; align-items: center; }
+.ts-nx-face {
+  width: var(--s); height: var(--s); flex: none; display: inline-grid; place-items: center; overflow: hidden;
+  border-radius: 50%; background: var(--ts-bg-3); color: var(--ts-ink); font-size: calc(var(--s) * 0.45);
+}
+.ts-nx-face img { width: 100%; height: 100%; object-fit: cover; }
+.ts-nx-face--ring { box-shadow: 0 0 0 2px var(--ts-bg-2); }
+.ts-nx-face + .ts-nx-face { margin-left: calc(var(--s) * -0.26); }
+.ts-nx-src { display: inline-flex; align-items: center; gap: 5px; color: var(--ts-ink-soft); font-size: 12px; text-decoration: none; white-space: nowrap; }
+.ts-nx-src:hover { color: var(--ts-ink); }
+.ts-nx-src__more { color: var(--ts-ink-mute-text); }
+
+.ts-md { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; }
+.ts-md-h { margin: 0; font-size: 21px; font-weight: 800; color: var(--ts-ink); }
+
+/* ── Pictures: every tile has one ───────────────────────── */
+/* No picture of its own: the members' portraits (or the posting account's) over a blurred copy. */
+.ts-md-art__blur { filter: blur(22px) brightness(0.55) saturate(1.15); transform: scale(1.25); }
+.ts-md-art { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.ts-md-art img { aspect-ratio: 1; object-fit: cover; box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.85); }
+.ts-md-art--members img { width: 34%; max-width: 150px; border-radius: 50%; outline: 3px solid rgb(255 255 255 / 0.85); }
+.ts-md-art--members img + img { margin-left: -9%; }
+.ts-md-art--logo img { width: 30%; max-width: 140px; border-radius: 22%; }
+/* Nothing to show: the kind's outline on a plain tile. */
+.ts-md-art--kind { flex-direction: column; gap: 8px; background: var(--ts-bg-3); color: var(--ts-ink-mute-text); }
+.ts-md-art--kind svg { width: 22%; max-width: 64px; height: auto; }
+.ts-md-art--kind small { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; }
+
+/* ── Featured: the next moment, on its artwork ──────────── */
+.ts-md-hero {
+  position: relative; isolation: isolate; display: flex; align-items: center; min-height: 340px; overflow: hidden;
+  border-radius: 22px; background: #1c1c20; color: #ffffff;
+}
+.ts-md-hero__art { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
+.ts-md-hero__art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ts-md-hero .ts-md-art { justify-content: flex-end; padding-right: 9%; }
+.ts-md-hero .ts-md-art--kind { justify-content: center; padding-right: 0; background: #1c1c20; color: #6b6b74; }
+.ts-md-hero__scrim {
+  position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, rgb(10 10 11 / 0.94) 0%, rgb(10 10 11 / 0.8) 40%, rgb(10 10 11 / 0) 74%);
+}
+.ts-md-hero__panel { display: grid; gap: 12px; width: min(500px, 100%); box-sizing: border-box; padding: 36px 40px; min-width: 0; }
+.ts-md-label { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.ts-md-label span {
+  padding: 4px 11px; border-radius: 999px; background: rgb(255 255 255 / 0.15); backdrop-filter: blur(6px);
+  font-size: 12px; font-weight: 700; color: #ffffff;
+}
+.ts-md-hero__title { margin: 0; font-size: clamp(25px, 2.5vw, 34px); line-height: 1.26; font-weight: 800; color: #ffffff; text-wrap: balance; }
+.ts-md-hero__sum { margin: 0; max-width: 52ch; font-size: 14px; line-height: 1.7; color: rgb(255 255 255 / 0.78); }
+.ts-md-hero__when { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: 14.5px; color: rgb(255 255 255 / 0.82); }
+.ts-md-roster { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: #ffffff; }
+.ts-md-roster .ts-nx-face { box-shadow: 0 0 0 2px rgb(10 10 11 / 0.6); }
+.ts-md-hero__left { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 700; color: #ffffff; }
+/* The countdown, inline: "02 hrs 28 min"; "00 days" drops out under a day. */
+.ts-md-clock { display: inline-flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.ts-md-clock span { display: inline-flex; align-items: baseline; gap: 2px; }
+.ts-md-clock b { font-weight: 800; }
+.ts-md-clock small { font-size: 0.86em; font-weight: 600; }
+.ts-md-clock i, .ts-md-clock [data-zero] { display: none; }
+.ts-md-hero__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 6px; }
+.ts-md-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px; box-sizing: border-box;
+  border-radius: 999px; background: #f4f4f5; color: #0a0a0b; font-size: 15px; font-weight: 800; text-decoration: none;
+  transition: background 0.15s, transform 0.15s;
+}
+.ts-md-cta:hover { background: #ffffff; color: #0a0a0b; transform: translateY(-1px); }
+.ts-md-cta--cal { padding: 0 18px; background: rgb(255 255 255 / 0.12); color: #ffffff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.26); font-size: 14px; font-weight: 700; }
+.ts-md-cta--cal:hover { background: rgb(255 255 255 / 0.22); color: #ffffff; }
+.ts-md-hero .ts-nx-src { color: rgb(255 255 255 / 0.72); }
+.ts-md-hero .ts-nx-src:hover { color: #ffffff; }
+/* Link-outs: the stream on another site, and the official store, event or ticket page. */
+.ts-md-hero__outs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ts-md-hero__outs a {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 15px; box-sizing: border-box; border-radius: 999px;
+  background: rgb(255 255 255 / 0.12); color: #ffffff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.26);
+  font-size: 13.5px; font-weight: 700; text-decoration: none; transition: background 0.15s;
+}
+.ts-md-hero__outs a:hover { background: rgb(255 255 255 / 0.22); color: #ffffff; }
+
+/* ── Schedule: this week, or the month ──────────────────── */
+.ts-md-rail { display: grid; gap: 14px; min-width: 0; }
+.ts-md-rail__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.ts-md-rail__range { font-size: 12px; color: var(--ts-ink-mute-text); }
+.ts-md-rail__mode {
+  margin-left: auto; min-height: 36px; padding: 0 14px; border: 1px solid var(--ts-line-strong); border-radius: 999px;
+  background: transparent; color: var(--ts-ink-soft); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.ts-md-rail__mode:hover { color: var(--ts-ink); background: var(--ts-bg-row-hover); }
+.ts-md-strip { display: none; }
+.ts-md-rail__scroll { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.ts-md-day { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: 14px; background: var(--ts-bg-2); border: 1px solid var(--ts-line); }
+.ts-md-day__head {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 0; padding: 9px 12px;
+  border-bottom: 1px solid var(--ts-line); font-size: 12px; font-weight: 700; color: var(--ts-ink-soft);
+}
+.ts-md-day__head b { font-family: var(--nx-cond); font-size: 19px; line-height: 1; color: var(--ts-ink); font-variant-numeric: tabular-nums; }
+.ts-md-day__head em { font-style: normal; }
+.ts-md-day[data-today] .ts-md-day__head { background: var(--ts-ink); border-bottom-color: transparent; color: var(--ts-bg); }
+.ts-md-day[data-today] .ts-md-day__head b { color: var(--ts-bg); }
+.ts-md-day[data-empty] .ts-md-day__head b { color: var(--ts-ink-mute-text); }
+.ts-md-day ol { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 4px 0; list-style: none; }
+.ts-md-day li { position: relative; }
+.ts-md-day__none { margin: 0; padding: 10px 12px; font-size: 12px; color: var(--ts-ink-mute-text); }
+.ts-md-row { display: grid; gap: 3px; padding: 7px 34px 7px 12px; color: inherit; text-decoration: none; }
+.ts-md-row:hover { background: var(--ts-bg-row-hover); }
+.ts-md-row__time { font-family: var(--nx-cond); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ts-ink-soft); white-space: nowrap; }
+.ts-md-row__title { font-size: 12px; font-weight: 650; line-height: 1.4; color: var(--ts-ink); text-wrap: pretty; }
+.ts-md-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; font-size: 11.5px; color: var(--ts-ink-mute-text); }
+.ts-md-row__tag { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--ts-ink-soft); }
+/* A row's members: faces that wrap in a narrow column rather than widen it. The overlap moves to each
+   face's right margin so a wrapped line still starts flush. */
+.ts-md-row__faces { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; min-width: 0; }
+.ts-md-row__faces .ts-nx-faces { flex-wrap: wrap; row-gap: 2px; }
+.ts-md-row__faces .ts-nx-face { margin-right: calc(var(--s) * -0.26); }
+.ts-md-row__faces .ts-nx-face + .ts-nx-face { margin-left: 0; }
+.ts-md-row__more { margin-left: 4px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ts-ink-soft); }
+/* Add to Google Calendar: beside the row link (never inside it). The global focus outline is kept,
+   so keyboard focus stays visible in forced-colors mode. */
+.ts-md-row__cal {
+  position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px;
+  color: var(--ts-ink-mute-text); text-decoration: none; transition: color 0.15s, background 0.15s;
+}
+.ts-md-row__cal:hover, .ts-md-row__cal:focus-visible { color: var(--ts-ink); background: var(--ts-bg-row-hover); }
+/* A touch tablet gets the wide layout too: grow the hit area to 40px without moving the 28px icon box. */
+@media (pointer: coarse) and (min-width: 861px) {
+  .ts-md-row__cal::before { content: ''; position: absolute; inset: -6px; }
+}
+/* A start or close whose time today has passed stays on today, quieter. */
+.ts-md-row.is-past { opacity: 0.62; }
+/* An event that runs over several days: a bar across its days, rounded where it starts and ends, square
+   where it carries on from the day before or into the next (like a multi-day event in Google Calendar). */
+.ts-md-day li[data-span] { margin: 2px 0; }
+.ts-md-row--span { background: var(--ts-bg-3); }
+.ts-md-row--span:hover { background: var(--ts-bg-row-hover); }
+.ts-md-day li[data-span='start'] { margin-left: 4px; }
+.ts-md-day li[data-span='start'] .ts-md-row--span { border-radius: 8px 0 0 8px; }
+.ts-md-day li[data-span='end'] { margin-right: 4px; }
+.ts-md-day li[data-span='end'] .ts-md-row--span { border-radius: 0 8px 8px 0; }
+
+@media (min-width: 861px) {
+  .ts-md-rail[data-mode='week'] .ts-md-day:not([data-week='0']) { display: none; }
+  /* A busy day scrolls instead of stretching its week: four rows and a peek of the fifth, faded at the
+     bottom until the end. Schedule measures --cap after hydration; the fallback is about four rows. */
+  .ts-md-day[data-more] ol {
+    position: relative; box-sizing: border-box; max-height: var(--cap, 28rem); overflow: hidden auto; scrollbar-width: thin;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent);
+  }
+  .ts-md-day[data-more] ol[data-end] { mask-image: none; }
+  /* A narrow empty column shows a dash; the sentence stays for screen readers. */
+  .ts-md-day__none::before { content: '—'; }
+  .ts-md-day__none span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* ── Latest posts ───────────────────────────────────────── */
+.ts-md-posts { display: grid; gap: 14px; min-width: 0; }
+/* The tile list only: the pager below it renders its own ol/li. */
+.ts-md-posts__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.ts-md-posts__list > li { position: relative; display: flex; min-width: 0; }
+.ts-md-empty { padding: 36px 24px; border: 1px dashed var(--ts-line-strong); border-radius: 14px; color: var(--ts-ink-mute-text); text-align: center; }
+.ts-md-post {
+  position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: 16px;
+  background: var(--ts-bg-2); border: 1px solid var(--ts-line); color: inherit; text-decoration: none;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+.ts-md-post:hover, .ts-md-post:has(:focus-visible) { border-color: var(--ts-line-strong); transform: translateY(-2px); }
+.ts-md-post:has(.ts-md-post__open:focus-visible) { outline: 2px solid var(--ts-accent); outline-offset: 2px; }
+.ts-md-post__media { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; background: var(--ts-bg-3); }
+.ts-md-post__media > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease; }
+.ts-md-post:hover .ts-md-post__media > img:not(.ts-md-art__blur) { transform: scale(1.03); }
+.ts-md-post__body { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px 16px 16px; }
+.ts-md-post__kind { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--ts-ink-mute-text); }
+.ts-md-post__kind em { display: inline-flex; align-items: center; gap: 3px; font-style: normal; color: var(--ts-ink-soft); }
+.ts-md-post__kind small { margin-left: auto; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.ts-md-post__h { margin: 0; font: inherit; }
+.ts-md-post__open { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.ts-md-post__open:focus-visible { outline: none; }
+/* The title's button covers the whole tile, so the picture and text open the full post;
+   the foot's links (members, the X post, the stream) sit above it with their own destinations. */
+.ts-md-post__open::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+.ts-md-post__title { font-size: 15.5px; font-weight: 800; line-height: 1.42; color: var(--ts-ink); text-wrap: pretty; }
+.ts-md-post__sum { font-size: 13px; line-height: 1.6; color: var(--ts-ink-soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ts-md-post__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: auto; padding-top: 6px; font-size: 12.5px; color: var(--ts-ink-soft); }
+.ts-md-post__who, .ts-md-post__when, .ts-md-post__src { display: inline-flex; align-items: center; gap: 5px; }
+.ts-md-post__src { color: var(--ts-ink-mute-text); }
+.ts-md-post__foot a { position: relative; z-index: 2; color: inherit; text-decoration: none; }
+.ts-md-post__foot a:hover { color: var(--ts-ink); text-decoration: underline; text-underline-offset: 2px; }
+.ts-md-post__foot a.ts-md-post__watch { color: var(--ts-ink); text-decoration: none; }
+.ts-md-post__foot a.ts-md-post__watch:hover { background: var(--ts-bg-row-hover); }
+.ts-md-post__watch {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--ts-line-strong); font-weight: 700; color: var(--ts-ink); white-space: nowrap;
+}
+/* Link-outs sit over the bottom of the tile's picture, beside the tile's own link (never inside it):
+   a box the picture's shape, so they stay on the picture however long the text below runs. */
+.ts-md-post__out {
+  position: absolute; inset: 0 0 auto; aspect-ratio: 16 / 9; box-sizing: border-box; padding: 10px;
+  z-index: 3; display: flex; flex-wrap: wrap; align-content: flex-end; gap: 6px; pointer-events: none; transition: transform 0.18s ease;
+}
+.ts-md-posts__list > li:has(> .ts-md-post:hover, > .ts-md-post :focus-visible) > .ts-md-post__out { transform: translateY(-2px); }
+.ts-md-post__out a {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; max-width: 100%; padding: 0 11px; box-sizing: border-box;
+  border-radius: 999px; background: rgb(10 10 11 / 0.74); color: #ffffff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24);
+  backdrop-filter: blur(6px); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background 0.15s;
+}
+.ts-md-post__out a:hover { background: rgb(10 10 11 / 0.92); color: #ffffff; }
+
+/* ── The full post (owner, 2026-10-19): over the page, nothing clamped ── */
+html:has(.ts-md-reader[open]) { overflow: hidden; }
+.ts-md-reader {
+  width: min(820px, calc(100vw - 48px)); max-width: none; max-height: calc(100dvh - 48px); padding: 0; box-sizing: border-box;
+  border: 1px solid var(--ts-line-strong); border-radius: 20px; background: var(--ts-bg-2); color: var(--ts-ink);
+  box-shadow: 0 28px 80px rgb(0 0 0 / 0.45); overflow: hidden;
+}
+.ts-md-reader[open] { display: flex; flex-direction: column; }
+.ts-md-reader::backdrop { background: rgb(10 10 11 / 0.62); backdrop-filter: blur(3px); }
+/* Fills the dialog, so a click on the dialog element itself is a click on the backdrop. */
+.ts-md-reader__page { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ts-md-reader__close {
+  position: absolute; top: 12px; right: 12px; z-index: 2; display: grid; place-items: center; width: 38px; height: 38px; padding: 0;
+  border: 0; border-radius: 50%; background: rgb(10 10 11 / 0.74); color: #ffffff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24);
+  backdrop-filter: blur(6px); cursor: pointer;
+}
+.ts-md-reader__close:hover { background: rgb(10 10 11 / 0.92); }
+/* Inside the reader the dialog draws the tile's own tree again, unclamped: no card, no lift, no overlay. */
+.ts-md-post.is-reader, .ts-md-post.is-reader:hover, .ts-md-post.is-reader:has(:focus-visible) {
+  flex: none; overflow: visible; border: 0; border-radius: 0; background: none; outline: none; transform: none;
+}
+/* At most about half the screen, so the text starts above the fold; the post's own picture whole, not cropped. */
+.ts-md-post.is-reader .ts-md-post__media { max-height: 48dvh; }
+.ts-md-post.is-reader .ts-md-post__media > img { transform: none; }
+.ts-md-post.is-reader .ts-md-post__media > img:only-child { object-fit: contain; }
+.ts-md-post.is-reader .ts-md-post__body { gap: 10px; padding: 20px 24px 6px; }
+.ts-md-post.is-reader .ts-md-post__title { font-size: 22px; line-height: 1.4; }
+.ts-md-post.is-reader .ts-md-post__sum {
+  display: block; -webkit-line-clamp: unset; overflow: visible; font-size: 15px; line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere;
+}
+.ts-md-post.is-reader .ts-md-post__foot { font-size: 13.5px; }
+/* The reader lists every source below, so the tile's first-source link would repeat it. */
+.ts-md-post.is-reader .ts-md-post__src { display: none; }
+.ts-md-reader__more { display: grid; gap: 12px; padding: 8px 24px 26px; }
+.ts-md-reader__outs a {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px; box-sizing: border-box;
+  border-radius: 999px; font-size: 13.5px; font-weight: 750; text-decoration: none; white-space: nowrap;
+}
+.ts-md-reader__outs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ts-md-reader__outs a { border: 1px solid var(--ts-line-strong); color: var(--ts-ink); }
+.ts-md-reader__outs a:hover { background: var(--ts-bg-row-hover); }
+.ts-md-reader__sources { display: grid; gap: 2px; margin: 4px 0 0; padding: 10px 0 0; border-top: 1px solid var(--ts-line); list-style: none; }
+.ts-md-reader__sources a {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; border-radius: 10px;
+  color: var(--ts-ink-soft); font-size: 13.5px; text-decoration: none;
+}
+.ts-md-reader__sources a:hover { background: var(--ts-bg-row-hover); color: var(--ts-ink); }
+.ts-md-reader__sources span { font-weight: 700; color: var(--ts-ink); }
+.ts-md-reader__sources em { font-style: normal; font-size: 12px; color: var(--ts-ink-mute-text); }
+.ts-md-reader__sources small { margin-left: auto; font-size: 12px; color: var(--ts-ink-mute-text); }
+.ts-md-reader__sources a::after { content: '↗'; font-size: 12px; color: var(--ts-ink-mute-text); }
+
+/* ── Phones and small tablets ───────────────────────────── */
+@media (max-width: 860px) {
+  /* The full post takes the whole screen. */
+  .ts-md-reader { width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; inset: 0; border: 0; border-radius: 0; }
+  .ts-md-post.is-reader .ts-md-post__body { padding: 18px 16px 6px; }
+  .ts-md-post.is-reader .ts-md-post__title { font-size: 19px; }
+  .ts-md-reader__more { padding: 8px 16px 28px; }
+  .ts-md { gap: 30px; }
+  .ts-md-hero { align-items: flex-end; min-height: 440px; border-radius: 20px; }
+  .ts-md-hero__scrim { background: linear-gradient(180deg, rgb(10 10 11 / 0) 26%, rgb(10 10 11 / 0.62) 54%, rgb(10 10 11 / 0.95) 100%); }
+  .ts-md-hero .ts-md-art { align-items: flex-start; justify-content: center; padding: 44px 0 0; }
+  .ts-md-hero .ts-md-art--kind { padding-top: 64px; }
+  .ts-md-hero__panel { width: 100%; padding: 18px; gap: 10px; }
+  .ts-md-hero__title { font-size: 24px; }
+  .ts-md-hero__sum, .ts-md-hero .ts-nx-src { display: none; }
+  .ts-md-hero__when { font-size: 14px; }
+  .ts-md-hero__foot { flex-wrap: nowrap; gap: 8px; }
+  .ts-md-hero__foot .ts-md-cta:not(.ts-md-cta--cal) { flex: 1; }
+  .ts-md-cta--cal { width: 46px; flex: none; padding: 0; border-radius: 50%; }
+  .ts-md-cta__label { display: none; }
+
+  /* The schedule: a date strip and the picked day; the month lists every day with events. */
+  .ts-md-strip {
+    display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
+  }
+  .ts-md-strip::-webkit-scrollbar { display: none; }
+  .ts-md-strip__day {
+    flex: 0 0 calc((100% - 36px) / 7); min-width: 44px; height: 72px; padding: 0; box-sizing: border-box;
+    display: grid; place-items: center; align-content: center; gap: 3px; scroll-snap-align: start;
+    border: 1px solid var(--ts-line); border-radius: 14px; background: var(--ts-bg-2); color: var(--ts-ink); font: inherit; cursor: pointer;
+  }
+  .ts-md-strip__day[data-count='0'] { color: var(--ts-ink-mute-text); }
+  .ts-md-strip__day[aria-pressed='true'] { background: var(--ts-ink); border-color: transparent; color: var(--ts-bg); }
+  .ts-md-strip__wd { font-size: 11px; font-weight: 700; }
+  .ts-md-strip__day b { font-family: var(--nx-cond); font-size: 22px; font-weight: 700; line-height: 1; }
+  .ts-md-strip__dots { display: flex; gap: 3px; height: 4px; }
+  .ts-md-strip__dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0.75; }
+  .ts-md-rail[data-mode='month'] .ts-md-strip { display: none; }
+  .ts-md-rail__scroll { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ts-md-rail[data-mode='week'] .ts-md-day:not([data-picked]) { display: none; }
+  .ts-md-rail[data-mode='month'] .ts-md-day[data-empty] { display: none; }
+  .ts-md-day { border-radius: 16px; }
+  .ts-md-day[data-today] .ts-md-day__head { background: none; border-bottom-color: var(--ts-line); color: var(--ts-ink-soft); }
+  .ts-md-day[data-today] .ts-md-day__head b { color: var(--ts-ink); }
+  .ts-md-day ol { padding: 0; }
+  .ts-md-day li + li { border-top: 1px solid var(--ts-line); }
+  /* Wide enough for "23:59" or "All day" in a wide fallback font (Verdana), not only the condensed one. */
+  .ts-md-row { grid-template-columns: 64px minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 4px; padding: 11px 52px 11px 8px; }
+  .ts-md-row__time { grid-row: 1 / span 2; text-align: center; font-size: 16px; color: var(--ts-ink); }
+  .ts-md-row__title { font-size: 14px; }
+  .ts-md-row__meta { font-size: 12px; }
+  .ts-md-row__cal { top: 50%; right: 4px; width: 44px; height: 44px; transform: translateY(-50%); }
+}

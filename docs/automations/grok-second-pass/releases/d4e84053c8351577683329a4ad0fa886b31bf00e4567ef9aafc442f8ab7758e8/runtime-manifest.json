@@ -1,0 +1,16 @@
+{
+  "protocol": "tsukimi-review-runtime/v1",
+  "files": {
+    "SWEEP.md": "103baa48e3cad3e6444da1b49667bc2940128e1c426493f632f8b7c5bfabf8c1",
+    "BATCH-LIVE.md": "5209fadc45f8ada9a33887a11e12d88e74394955459789c54d096f8e9b2591cb",
+    "twitch-live-upsert.py": "aacd85a615154e4d8ff7ed5df2f66f6504cbe2ec983e01ff0e2343aac311cd98",
+    "twitch-live-upsert.sql": "69512f1375b57f1987087111c3ebdbbc465e976d00ccf0f591e7305687b38e38",
+    "evidence/manifest.json": "ce0939dc345ebfcf131c3a56b39e5100e8960807db647201c651155f17837739",
+    "evidence/capture-frame.mjs": "745e8c029e68a3fae99605cfe2ca4298c1168df5d1c36c631cd86fdf50ee5116",
+    "evidence/coverage.mjs": "23e938d0f29e091f9babf2aa8491407415a03c02fe2b991598e49471f09944e8",
+    "evidence/daily-sync.mjs": "62e172caddec438b173e30fd9b2a7ea92df0f00c74eaff773b06c89313f39475",
+    "evidence/discovery.mjs": "764eaa3c0c98e231f2df0aedda42b1a2760e5122d5bc76697db790fb8f886689",
+    "evidence/find-collaborators.mjs": "07639df5e7ba19add9bcbf68c22ac5b163a6ded0ca70972161906fec00d6cd7f",
+    "evidence/reverse-cache.sql": "74c0d62d189a2ad9eb349512a2a06c2c321ec50f7af17d08173c8a85ab8bbe2e"
+  }
+}

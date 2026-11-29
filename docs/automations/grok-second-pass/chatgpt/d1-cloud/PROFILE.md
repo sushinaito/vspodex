@@ -1,0 +1,11 @@
+# Claude collaborator reviewer v0
+
+Use `claude-sonnet-5-5`, `output_config.effort=medium`, and `max_tokens=4096` in the existing Render worker. These eight source-pinned documents form the stable five-minute cached prefix, freshly validated before each workful run. Key presence does not enable work. Empty/OFF work makes zero Messages calls.
+
+Effective v0 is schedule/go-live collaborator first-pass review and hourly unresolved work. Gemini/Gemma remains parallel until measured accuracy is better; its labels are context, never the basis for Claude's first-pass inference. Daily sweeps, daily summary, YouTube frame capture and storyboards are deferred to v1. The original thirty-minute routine and broader lifecycle requirements are historical owner scope, not implemented v0 triggers.
+
+The host owns the original phase, scope, lease, worker generation, source hash and durable report. Model tools are only the shipped fixed evidence/identity reads and existing named collaborator snapshot/discovery/correction tools. No caller SQL, arbitrary URLs, fabricated OAuth/native session, PostgreSQL fallback or model-invented authority. Preserve original stream/revision/expected values. The interim Mac reviewer and existing guarded correction endpoint remain separate live consumers of the shared writer dispatcher; do not rotate their token or turn their writes off.
+
+No full ten-facet finish is available in v0. A collaborator-stage report is accounted/pending/skipped and never grants full review completion. `end_turn` cannot finish a review. Required unavailable visual evidence is `capture_unavailable` and `unresolved_visual_debt`, recorded pending without guessing absence.
+
+Roster and reversible external chip rejections require a separate blind second Claude Messages call using fresh evidence before exact CAS and narrow readback; additions/approvals do not require that second call. Unavailable second evidence means pending. External rejection changes review_status to rejected while preserving the existing identity links; no human escalation. Identity unlink/deletion remains outside v0. Every physical call shares the existing durable provider/cost/body ceilings; there is no automatic retry or fallback.

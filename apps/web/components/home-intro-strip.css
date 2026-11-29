@@ -1,0 +1,54 @@
+/*
+ * Dismissible 1-line first-visit value strip on Home (`home-intro-strip.tsx`).
+ * Mounted strictly client-side post-hydration so TEMP-UNCACHE shared HTML is
+ * untouched.
+ */
+
+.ts-home-intro {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--ts-accent) 24%, var(--ts-line));
+  background: color-mix(in srgb, var(--ts-accent) 7%, var(--ts-bg-2));
+  color: var(--ts-ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.ts-home-intro__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ts-home-intro__close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ts-ink-mute);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.ts-home-intro__close:hover {
+  background: var(--ts-bg-3);
+  color: var(--ts-ink);
+}
+
+@media (max-width: 640px) {
+  .ts-home-intro__text {
+    white-space: normal;
+  }
+}

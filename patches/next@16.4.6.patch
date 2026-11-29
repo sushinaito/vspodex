@@ -1,0 +1,35 @@
+diff --git a/dist/esm/shared/lib/router/utils/html-bots.js b/dist/esm/shared/lib/router/utils/html-bots.js
+index 84c3aadc1f41c7632e0ce8ad443928f266cdb58e..cf3150c3b213308f57247c2c3f05727f91647158 100644
+--- a/dist/esm/shared/lib/router/utils/html-bots.js
++++ b/dist/esm/shared/lib/router/utils/html-bots.js
+@@ -2,6 +2,11 @@
+ // due to how they parse the DOM. For example, they might explicitly check for metadata in the `head` tag, so we can't stream metadata tags after the `head` was sent.
+ // Note: The pattern [\w-]+-Google captures all Google crawlers with "-Google" suffix (e.g., Mediapartners-Google, AdsBot-Google, Storebot-Google)
+ // as well as crawlers starting with "Google-" (e.g., Google-PageRenderer, Google-InspectionTool)
+-export const HTML_LIMITED_BOT_UA_RE = /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight/i;
++// tsukimi-next patch (patches/next@16.4.6.patch): upstream `[\w-]+-Google` backtracks
++// quadratically on long word/hyphen runs in a User-Agent. Every consumer only asks whether
++// it matches: unanchored at request time, and in the PPR user-agent bypass rule (`^.*(?:${source}).*$`
++// since Next 16.4, bare `^${source}$` before). The run is kept only where `^` pins it (tried once);
++// elsewhere one [\w-] character gives the same answer, as `Google-[\w-]` does for `Google-[\w-]+`.
++export const HTML_LIMITED_BOT_UA_RE = /(?:^[\w-]+|[\w-])-Google|Google-[\w-]|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight/i;
+ 
+ //# sourceMappingURL=html-bots.js.map
+\ No newline at end of file
+diff --git a/dist/shared/lib/router/utils/html-bots.js b/dist/shared/lib/router/utils/html-bots.js
+index 54a41f4c19120f3da0a7e3a1b95b87be043d40a9..2e2ae062adfb40500936f901706d961591f3479b 100644
+--- a/dist/shared/lib/router/utils/html-bots.js
++++ b/dist/shared/lib/router/utils/html-bots.js
+@@ -12,6 +12,11 @@ Object.defineProperty(exports, "HTML_LIMITED_BOT_UA_RE", {
+         return HTML_LIMITED_BOT_UA_RE;
+     }
+ });
+-const HTML_LIMITED_BOT_UA_RE = /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight/i;
++// tsukimi-next patch (patches/next@16.4.6.patch): upstream `[\w-]+-Google` backtracks
++// quadratically on long word/hyphen runs in a User-Agent. Every consumer only asks whether
++// it matches: unanchored at request time, and in the PPR user-agent bypass rule (`^.*(?:${source}).*$`
++// since Next 16.4, bare `^${source}$` before). The run is kept only where `^` pins it (tried once);
++// elsewhere one [\w-] character gives the same answer, as `Google-[\w-]` does for `Google-[\w-]+`.
++const HTML_LIMITED_BOT_UA_RE = /(?:^[\w-]+|[\w-])-Google|Google-[\w-]|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight/i;
+ 
+ //# sourceMappingURL=html-bots.js.map
