@@ -149,9 +149,6 @@ ensure_roles() {
 DO $$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE service_role NOLOGIN BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
--- Production creates this dedicated reviewer separately; 0096 grants it helper
--- access. Local migration replay needs only the identity, never a login.
-DO $$ BEGIN CREATE ROLE grok_second_pass NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 SQL
 }
 
@@ -204,13 +201,14 @@ record_migration() {
 apply_one_migration() {
   local f="$1" base="$2"
   if grep -q 'CREATE INDEX CONCURRENTLY' "$f"; then
-    psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f "$f"
-    record_migration "$base"
+    psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f "$f" || return 1
+    record_migration "$base" || return 1
     return 0
   fi
   {
     echo "BEGIN;"
-    cat "$f"
+    # Keep the migration and its ledger entry in the same outer transaction.
+    sed -E '/^(BEGIN|COMMIT);[[:space:]]*$/d' "$f"
     echo "INSERT INTO ${SCHEMA_MIGRATIONS_TABLE} (filename) VALUES ('${base}');"
     echo "COMMIT;"
   } | psql "$DB_URL" -v ON_ERROR_STOP=1 -q
@@ -390,6 +388,9 @@ provision() {
   write_env_files
   log "Local database ready at ${DB_URL}"
 }
+
+# Allow the migration regression tests to source the runner without provisioning.
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then return 0; fi
 
 cmd="${1:-provision}"
 case "$cmd" in
