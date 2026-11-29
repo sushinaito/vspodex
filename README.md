@@ -1,6 +1,6 @@
 # VspoDex
 
-![VspoDex: every VSPO! stream, schedule and clip in one place](apps/web/public/brand/og-en.png)
+![VspoDex stream, schedule and clip dashboard](apps/web/public/brand/og-en.png)
 
 An unofficial fan site for the VTuber group VSPO!. It brings together streams across
 YouTube and Twitch, with schedules, collab detection, a 9-pane multiview, clips from reviewed channels, a music player and hourly news, in four languages (繁體中文, 简体中文,

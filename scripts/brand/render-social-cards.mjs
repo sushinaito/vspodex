@@ -1,5 +1,6 @@
-// Offline asset authoring. Install playwright-core with Chromium and Noto Sans CJK.
-// Run node scripts/brand/render-social-cards.mjs. CHROMIUM can select a system browser.
+// Optional asset authoring with the workspace dependencies, Chromium and Noto Sans CJK.
+// npm install --prefix /tmp/vspodex-cards playwright-core
+// NODE_PATH=/tmp/vspodex-cards/node_modules CHROMIUM=/usr/bin/chromium node scripts/brand/render-social-cards.mjs
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
