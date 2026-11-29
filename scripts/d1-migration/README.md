@@ -42,7 +42,10 @@ Quota impact:
   verifies replay, rollback and recovery without provider requests. Any full
   export/import needs its own finite source/D1/storage ledger before dispatch.
 
-Local commands (Node 22 or newer; no provider access). These suites are not
+Local commands use Node 22 or newer. The PostgreSQL source-copy tests start
+disposable PostgreSQL 17 instances. Set `TSUBAKI_PG_BIN` to the PostgreSQL 17
+`bin` directory for a nonstandard installation. Point `TMPDIR` outside a Git
+worktree for the private copy and rollback artifacts. These suites are not
 part of the default CI job because the full local workerd suite can take about 45 minutes. Run them before every review, staging sync and
 cutover step; `pnpm test:d1` runs them one file at a time with the hosted
 limits guard.

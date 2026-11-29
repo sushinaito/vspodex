@@ -41,6 +41,7 @@
  * - connection details from arguments, a capture inside a git worktree, or an
  *   existing capture overwritten -> refused; no secret reaches the output.
  */
+import { pg17Bin as pgBin } from '../test-helpers/postgres17.mjs';
 import {after, before, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
@@ -58,7 +59,7 @@ const repo = fileURLToPath(new URL('../../', import.meta.url)), cli = fileURLToP
 const catalog = JSON.parse(readFileSync(new URL('./fixtures/application-catalog.json', import.meta.url)));
 const postgres = createRequire(new URL('../../apps/worker/package.json', import.meta.url))('postgres');
 const tools = createRequire(createRequire(new URL('../../apps/web/package.json', import.meta.url)).resolve('wrangler/package.json'));
-const pgBin = ['/opt/homebrew/opt/postgresql@17/bin', '/usr/lib/postgresql/17/bin'].find(path => existsSync(path + '/initdb'));
+
 const skip = !pgBin ? 'Local PostgreSQL 17 required; there is no hosted fallback' : false;
 const q = s => '"' + s.replaceAll('"', '""') + '"';
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');

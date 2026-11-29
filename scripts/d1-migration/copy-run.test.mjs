@@ -28,6 +28,7 @@
  *   The synthetic source had no row that met such a trigger's condition; it has now (seedSource), and
  *   the import-trigger tests near the end add the time-dependent ones.
  */
+import { pg17Bin as pgBin } from '../test-helpers/postgres17.mjs';
 import {after, before, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync} from 'node:fs';
@@ -50,7 +51,6 @@ const cli = fileURLToPath(new URL('./copy-run.mjs', import.meta.url)), repo = fi
 const catalog = JSON.parse(readFileSync(new URL('./fixtures/application-catalog.json', import.meta.url))), contract = createContract(catalog), TABLES = contract.tables.length;
 const postgres = createRequire(new URL('../../apps/worker/package.json', import.meta.url))('postgres');
 const tools = createRequire(createRequire(new URL('../../apps/web/package.json', import.meta.url)).resolve('wrangler/package.json'));
-const pgBin = ['/opt/homebrew/opt/postgresql@17/bin', '/usr/lib/postgresql/17/bin'].find(path => existsSync(path + '/initdb'));
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0'), q = s => '"' + s.replaceAll('"', '""') + '"';
 const PASSWORD = 'pwMARKERd1copySecret', ROW = 'ROWMARK', SOURCE_ID = id(10), NAMESPACE = 'copy-run-local';
 const mode = path => statSync(path).mode & 0o777;
