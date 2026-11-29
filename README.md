@@ -55,7 +55,7 @@ flowchart LR
 
 YouTube Data API v3 and Twitch Helix supply stream metadata. Optional live-chat ingestion uses Masterchat and YouTube’s undocumented chat interface. It is off unless an operator enables `ENABLE_CHAT_INGEST`. Operators should confirm that their use is permitted by the platform and expect this integration to change. Clip discovery looks for source links and permission numbers, then queues channels for review. An individual clip can lack a permission number.
 
-[`render.yaml`](render.yaml) is a PostgreSQL example. The D1 deployment in the diagram requires a provisioned web Worker and an imported D1 database. Set `WORKER_DATABASE_BACKEND=d1`, point `D1_WORKER_URL` to your Worker’s `/api/internal/d1`, and supply the matching `D1_WORKER_SECRET`, `D1_WORKER_NAMESPACE` and `D1_IMPORT_SNAPSHOT_ID`. Set `YOUTUBE_DAILY_QUOTA_LIMIT` for the same API project on both web and worker. The public default is 10,000 units.
+[`render.yaml`](render.yaml) is a PostgreSQL example. The D1 deployment in the diagram requires a provisioned web Worker and an imported D1 database. Set `WORKER_DATABASE_BACKEND=d1`, point `D1_WORKER_URL` to your Worker’s `/api/internal/d1`, and supply the matching `D1_WORKER_SECRET`, `D1_WORKER_NAMESPACE` and `D1_IMPORT_SNAPSHOT_ID`. Set `YOUTUBE_DAILY_QUOTA_LIMIT` on both the web and worker to the daily grant approved for their shared YouTube API project. The public deployment examples use 10,000 units.
 
 ## Engineering highlights
 

@@ -419,8 +419,7 @@ export class YouTubeAdapter implements PlatformAdapter {
    *
    * Cost (units): 1 (channels.list) + ceil(N/50) (playlistItems.list) +
    * ceil(N/50) (videos.list) ≈ 1 + 2·ceil(N/50). For N=2000 → 81 units; for
-   * a 30-channel roster at N=2000 each → ~2.4k units, well inside the 60k
-   * daily ceiling.
+   * a 30-channel roster at N=2000 each → ~2.4k units from the shared daily allowance.
    *
    * Pagination stops when EITHER the playlist is exhausted OR maxVideos is
    * reached. Items are processed in playlist order (newest first), so a low

@@ -192,7 +192,8 @@
     "VSPODEX_DOMAIN_REDIRECTS": "1",
     "WATCH_COLLAB_REFRESH_ENABLED": "1",
     "EXTERNAL_LIVE_PAGES_ENABLED": "1",
-    "YOUTUBE_DAILY_QUOTA_LIMIT": "60000",
+    // Set the same project-wide grant on the worker when deploying.
+    "YOUTUBE_DAILY_QUOTA_LIMIT": "10000",
     // Private signed D1 transport (/api/internal/d1) for the copy tool and, after
     // the cutover, the worker. Also needs the D1_WORKER_SECRET secret; closed
     // without it. Not a backend switch.

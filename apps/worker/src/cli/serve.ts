@@ -167,7 +167,7 @@ const SCHEDULED_PHANTOM_CLEANUP = { reverseMentions: true, dryRun: false, limit:
  * times are load-bearing. 08:30 UTC is midnight Pacific — the YouTube quota
  * day boundary (see youtubeQuotaDay()) — so the playlist walk claims a fresh
  * budget, and both sit outside JP/EN streaming primetime so they don't contend
- * with live-stream polling for the shared 60k/day ceiling. Do not "tidy" these
+ * with live-stream polling for the shared daily project allowance. Do not "tidy" these
  * into a round hour.
  *
  * Both jobs already bail when getQuotaSnapshot() reports any non-normal mode,
