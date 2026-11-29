@@ -277,7 +277,7 @@ test('actual YouTube comments route prepays through native admission and preserv
     await t.test('300 requests per Pacific day: the last unit, the exhausted budget and the next-day reset match',async()=>{
       await reset();
       await both('INSERT INTO youtube_comments_budget(id,usage_date,units_reserved)VALUES(true,$1,299)',[day()]);
-      await both('INSERT INTO youtube_admission_day(usage_date,ordinary,comments)VALUES($1,5299,299)',[day()]);
+      await both('INSERT INTO youtube_admission_day(usage_date,ordinary,comments)VALUES($1,299,299)',[day()]);
       assert.equal((await same(VIDEOS.roster)).status,200);
       const denied=await same(VIDEOS.clip);
       assert.equal(denied.status,429);assert.deepEqual(denied.body,{state:'limited',comments:[]});assert.equal(denied.dispatches.length,0);assert.equal(denied.nativeCalls,1);
@@ -295,10 +295,10 @@ test('actual YouTube comments route prepays through native admission and preserv
 
     await t.test('legacy accounting keeps the under-75% ledger gate across all keys and records the prepayment once',async()=>{
       await reset({legacy:true});
-      await both("INSERT INTO youtube_quota_usage(usage_date,api_key_suffix,units_used,calls_count)VALUES($1,'other1',44998,40000)",[day()]);
+      await both("INSERT INTO youtube_quota_usage(usage_date,api_key_suffix,units_used,calls_count)VALUES($1,'other1',7498,7400)",[day()]);
       const ok=await same(VIDEOS.roster);
       assert.equal(ok.status,200);
-      assert.deepEqual(ok.dispatches[0].ledger.youtube_quota_usage,[{usage_date:day(),api_key_suffix:SUFFIX,units_used:1,calls_count:1},{usage_date:day(),api_key_suffix:'other1',units_used:44998,calls_count:40000}]);
+      assert.deepEqual(ok.dispatches[0].ledger.youtube_quota_usage,[{usage_date:day(),api_key_suffix:SUFFIX,units_used:1,calls_count:1},{usage_date:day(),api_key_suffix:'other1',units_used:7498,calls_count:7400}]);
       assert.deepEqual(ok.dispatches[0].ledger.youtube_admission_day,[]);
       const gated=await same(VIDEOS.clip);
       assert.equal(gated.status,429);assert.equal(gated.dispatches.length,0);
@@ -314,10 +314,12 @@ test('actual YouTube comments route prepays through native admission and preserv
 
     await t.test('strict accounting reserves comments inside the shared allowance and denies without a request when it is spent or paused',async()=>{
       await reset();
-      await both('INSERT INTO youtube_admission_day(usage_date,ordinary)VALUES($1,50680)',[day()]);
+      // At the default 10,000 grant the 95% ceiling is 9,500. Status reserves
+      // 6,020 of those units, leaving 3,480 ordinary and 300 protected for comments.
+      await both('INSERT INTO youtube_admission_day(usage_date,ordinary)VALUES($1,3180)',[day()]);
       const reserved=await same(VIDEOS.roster);
-      assert.equal(reserved.status,200);assert.deepEqual((await ledger('d1')).youtube_admission_day.map(x=>[x.ordinary,x.comments]),[[50681,1]]);
-      await both('UPDATE youtube_admission_day SET ordinary=50980');
+      assert.equal(reserved.status,200);assert.deepEqual((await ledger('d1')).youtube_admission_day.map(x=>[x.ordinary,x.comments]),[[3181,1]]);
+      await both('UPDATE youtube_admission_day SET ordinary=3480');
       const spent=await same(VIDEOS.clip);
       assert.equal(spent.status,503);assert.equal(spent.dispatches.length,0);
       assert.equal((await ledger('d1')).youtube_comments_budget[0].units_reserved,1,'a shared denial rolls the private reservation back');

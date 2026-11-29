@@ -1,16 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync, chmodSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRecoveryKey, sealArchive, openArchive } from './backup-archive.mjs';
 
 function fixture(t) {
-  const root = mkdtempSync(path.join(tmpdir(), 'backup-crypto-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const base = mkdtempSync(path.join(tmpdir(), 'backup-crypto-'));
+  const root = path.join(base, 'private');
+  t.after(() => rmSync(base, { recursive: true, force: true }));
   const f = { input: path.join(root, 'fixture.dump'), output: path.join(root, 'fixture.enc'), keyFile: path.join(root, 'key'), root };
-  writeFileSync(f.input, Buffer.from('PGDMP synthetic private data 日本語'));
   createRecoveryKey(f.keyFile);
+  writeFileSync(f.input, Buffer.from('PGDMP synthetic private data 日本語'));
   return f;
 }
 
@@ -46,5 +47,14 @@ test('unknown archive and truncated envelope fail before writing a destination',
   await assert.rejects(sealArchive(f), /custom-format/);
   writeFileSync(f.input, 'short');
   await assert.rejects(openArchive(f), /Truncated/);
+  assert.equal(existsSync(f.output), false);
+});
+
+test('existing shared directories are rejected without changing their access', { skip: process.platform === 'win32' }, async t => {
+  const f = fixture(t);
+  chmodSync(f.root, 0o750);
+  assert.throws(() => createRecoveryKey(path.join(f.root, 'another-key')), /private backup directory/);
+  await assert.rejects(sealArchive(f), /private backup directory/);
+  assert.equal(statSync(f.root).mode & 0o777, 0o750);
   assert.equal(existsSync(f.output), false);
 });

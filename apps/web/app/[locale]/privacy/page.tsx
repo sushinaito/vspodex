@@ -4,7 +4,8 @@ import { translate } from '@/lib/i18n';
 import { localeFromParams } from '@/lib/i18n-route';
 import { tFor } from '@/lib/i18n-server';
 import { ProductUsageChoice } from '@/components/product-usage-choice';
-import { formatLegalDate, legalGap, legalStop } from '@/lib/legal-text';
+import { LegalContactForm, LegalContactLink } from '@/components/legal-contact';
+import { formatLegalDate, getLegalContactEmail, legalGap, legalStop } from '@/lib/legal-text';
 
 /**
  * Prerendered per locale and served from the CDN.
@@ -30,8 +31,7 @@ export async function generateMetadata(
   };
 }
 
-const CONTACT_EMAIL = 'contact@example.com';
-const LAST_UPDATED = '2026-10-31';
+const LAST_UPDATED = '2026-11-29';
 const GOOGLE_PRIVACY_URL = 'https://policies.google.com/privacy';
 const GOOGLE_PERMISSIONS_URL = 'https://security.google.com/settings/security/permissions';
 
@@ -43,11 +43,8 @@ export default async function PrivacyPage(
   const gap = legalGap(locale);
   const stop = legalStop(locale);
 
-  const mail = (
-    <a href={`mailto:${CONTACT_EMAIL}`} className="ts-link">
-      {CONTACT_EMAIL}
-    </a>
-  );
+  const email = getLegalContactEmail();
+  const contact = <LegalContactLink locale={locale} email={email} />;
 
   return (
     <div className="ts-page">
@@ -83,7 +80,7 @@ export default async function PrivacyPage(
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-[var(--ts-accent-text)]">{t('privacy.controllerTitle')}</h2>
           <p>
-            {t('privacy.controllerBody')}{gap}{mail}{stop}
+            {t('privacy.controllerBody')}{gap}{contact}{stop}
           </p>
         </section>
 
@@ -97,6 +94,8 @@ export default async function PrivacyPage(
           <p>{t('privacy.dataBody1')}</p>
           <p>{t('privacy.dataBody2')}</p>
           <p>{t('privacy.dataBody3')}</p>
+          <p>{t('privacy.chatData')}</p>
+          <p>{t('privacy.feedbackData')}</p>
         </section>
 
         <section className="space-y-3">
@@ -161,10 +160,11 @@ export default async function PrivacyPage(
             {stop}
           </p>
           <p>
-            {t('privacy.choicesBody2')}{gap}{mail}
+            {t('privacy.choicesBody2')}{gap}{contact}
             {t('privacy.choicesBody2Suffix')}
           </p>
         </section>
+        <LegalContactForm locale={locale} email={email} pagePath="/privacy" />
       </article>
     </div>
   );

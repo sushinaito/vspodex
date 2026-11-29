@@ -13,8 +13,8 @@
  * fetched. The default cap N=10000 is a safety guard rather than a real
  * ceiling — most VTuber channels have well under 5000 lifetime uploads,
  * and the loop exits naturally as soon as the playlist runs out. A typical
- * full roster sweep lands at ~3-5k units total, comfortable inside the
- * 60k daily YouTube ceiling.
+ * full roster sweep costs roughly 3,000–5,000 units. Compare that with the
+ * remaining project grant before choosing the sweep size.
  *
  * Tunables (env):
  *   ARCHIVE_MAX_VIDEOS    — uploads to walk per channel (default 10000; on

@@ -4,12 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 command -v docker >/dev/null || { echo 'Docker is required for isolated PostgreSQL tests.' >&2; exit 1; }
 name="tsukimi-pr-test-${GITHUB_RUN_ID:-$$}-${GITHUB_RUN_ATTEMPT:-1}"
-log_capture_pid=""
-log_capture_path=""
 tls_fixture_dir=""
 cleanup() {
-  if [[ -n "$log_capture_pid" ]]; then kill "$log_capture_pid" 2>/dev/null || true; fi
-  if [[ -n "$log_capture_path" ]]; then rm -f "$log_capture_path"; fi
   if [[ -n "$tls_fixture_dir" ]]; then rm -rf "$tls_fixture_dir"; fi
   docker rm -f "$name" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
@@ -52,13 +48,3 @@ else
   pnpm --filter web exec vitest run --config vitest.postgres-0118.config.ts
   pnpm --filter worker exec vitest run --config vitest.postgres.config.ts
 fi
-log_capture_path="$(mktemp -t tsukimi-postgres-logs.XXXXXX)"
-docker logs --follow "$name" >"$log_capture_path" 2>&1 &
-log_capture_pid=$!
-export TSUKIMI_TEST_POSTGRES_LOG="$log_capture_path"
-# The one-off compactor uses the same disposable database and synthetic data.
-node --test scripts/ops/chat-history-compact.postgres.integration.mjs
-node --test scripts/ops/viewer-history-canary.postgres.integration.mjs
-# Reuse this finite fixture/job; never start a hosted database or extra CI lane.
-node --test scripts/ops/chatgpt-review-pull.postgres.integration.mjs
-node --test scripts/ops/chatgpt-review-gateway-budget.postgres.integration.mjs

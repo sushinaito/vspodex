@@ -17,6 +17,7 @@
  * - a profile whose Auth user exists but is unconfirmed or soft-deleted being
  *   silently treated as an orphan (that is not the decided case: refused).
  */
+import { pg17Bin as pgBin } from '../test-helpers/postgres17.mjs';
 import {after, before, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
@@ -37,7 +38,6 @@ const repo = fileURLToPath(new URL('../../', import.meta.url));
 const catalog = JSON.parse(readFileSync(new URL('./fixtures/application-catalog.json', import.meta.url))), contract = createContract(catalog);
 const postgres = createRequire(new URL('../../apps/worker/package.json', import.meta.url))('postgres');
 const tools = createRequire(createRequire(new URL('../../apps/web/package.json', import.meta.url)).resolve('wrangler/package.json'));
-const pgBin = ['/opt/homebrew/opt/postgresql@17/bin', '/usr/lib/postgresql/17/bin'].find(path => existsSync(path + '/initdb'));
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0'), q = s => '"' + s.replaceAll('"', '""') + '"';
 const SOURCE_ID = id(10), NAMESPACE = 'copy-orphans-local';
 // Confirmed Auth users U1 (profile P1) and U2 (no profile); U3 exists but is unconfirmed (no profile).

@@ -125,13 +125,10 @@ export interface IngestStreamOpts {
   streamId: string;
   videoId: string;
   /**
-   * YouTube channel id (UCxxxx) for the host. Required: we pass it to
-   * `new Masterchat(videoId, channelId, {...})` directly so masterchat
-   * skips its `fetchMetadataFromWatch` scrape of the /watch HTML page.
-   * That endpoint gets YouTube's "Sign in to confirm you're not a bot"
-   * challenge on most datacenter IPs (Render, etc.); the InnerTube
-   * `/live_chat` endpoint we actually need uses different headers and
-   * is far less aggressively gated.
+   * Known YouTube channel ID for the host. Supply it directly so Masterchat
+   * can use the existing stream metadata without fetching the watch page.
+   * Masterchat uses YouTube's undocumented live-chat interface, whose
+   * availability and response shape can change independently of Data API v3.
    */
   youtubeChannelId: string;
   actualStartAt: Date | null;

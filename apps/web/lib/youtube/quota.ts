@@ -98,11 +98,7 @@ export async function hasYouTubeQuotaHeadroom(
   reservePct = USER_SPEND_CEILING_PCT,
 ): Promise<boolean> {
   const { unitsUsed } = await selectedUsageCache().getUnitsUsed();
-  // NOTE: YOUTUBE_DAILY_QUOTA_LIMIT must be set on Vercel too, not just on
-  // Render and the GH Actions crons. Unset it now resolves to the project's
-  // real 60000 ceiling rather than Google's 10000 default (see
-  // packages/platform/src/youtube/quota-limit.ts), so a forgotten env var no
-  // longer throttles imports 6x too early.
+  // Configure the same approved project quota in the web and worker runtimes.
   const limit = resolveYouTubeDailyQuotaLimit(process.env.YOUTUBE_DAILY_QUOTA_LIMIT);
   return unitsUsed < limit * reservePct;
 }

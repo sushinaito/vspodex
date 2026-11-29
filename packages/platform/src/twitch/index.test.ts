@@ -29,6 +29,7 @@ describe('parseTwitchLogin', () => {
 
   it('rejects a non-twitch URL', () => {
     expect(() => parseTwitchLogin('https://example.com/user')).toThrow(PlatformError);
+    expect(() => parseTwitchLogin('https://nottwitch.tv/user')).toThrow(PlatformError);
   });
 });
 

@@ -8,10 +8,46 @@ export type ClaudeLifecycleClaim={status:'claimed';runId:string;ownerId:string;l
 export type ClaudeLifecycleRecordReceipt={status:'recorded';outcome:'complete'|'pending'|'unknown'|'missed';nextEligibleMs:number|null;sourceChanged:boolean;phaseAdvanced:boolean}|{status:'stale'|'denied'|'unknown'};
 const clock="CAST(unixepoch('subsec') * 1000 AS INTEGER)",base='app_review_claude_lifecycle_',cmd=base+'command';
 const p=(k:string)=>`json_extract(request_json,'$.${k}')`;
-const candidates=`SELECT s.id stream_id,coalesce(h.phase,s.status)phase,r.host_revision,coalesce(h.reason,'first_observed')reason,coalesce(h.phase_advanced,0)phase_advanced FROM public__stream s JOIN public__channel c ON c.id=s.channel_id JOIN app_correction_revision r ON r.stream_id=s.id LEFT JOIN ${base}cases h ON h.stream_id=s.id AND(h.phase=s.status OR h.phase='scheduled'AND h.state='pending'AND h.phase_advanced=1)WHERE s.status IN('scheduled','live')AND s.is_hidden=0 AND c.is_active=1 AND c.review_status='approved'AND length(r.host_revision)=32 AND NOT EXISTS(SELECT 1 FROM ${base}state WHERE overflow=1)AND(h.stream_id IS NULL OR h.state='pending'AND h.next_ms<=${clock}OR h.state='complete'AND h.host_revision<>r.host_revision)ORDER BY coalesce(h.created_ms,0),s.id,phase LIMIT 8`;
-// This factory option is host-only. The native singleton binds the entire
-// original and exact current phase/revision before selecting any case.
-const acceptanceCandidates=`SELECT s.id stream_id,q.phase,r.host_revision,coalesce(h.reason,'acceptance_selected')reason,coalesce(h.phase_advanced,0)phase_advanced FROM app_review_claude_acceptance_state a JOIN app_review_claude_acceptance_scopes q JOIN public__stream s ON s.id=q.stream_id JOIN public__channel c ON c.id=s.channel_id JOIN app_correction_revision r ON r.stream_id=s.id LEFT JOIN ${base}cases h ON h.stream_id=s.id AND h.phase=q.phase WHERE a.id=1 AND a.state='running'AND a.logical_run_id=(SELECT ${p('logicalRunId')}FROM ${cmd})AND a.kernel_run_id=(SELECT ${p('runId')}FROM ${cmd})AND a.owner_id=(SELECT ${p('ownerId')}FROM ${cmd})AND a.run_deadline_ms=(SELECT ${p('deadlineMs')}FROM ${cmd})AND s.status=q.phase AND r.host_revision=q.host_revision AND s.is_hidden=0 AND c.is_active=1 AND c.review_status='approved'AND NOT EXISTS(SELECT 1 FROM ${base}state WHERE overflow=1)AND(h.stream_id IS NULL OR h.state IN('pending','complete','missed')AND h.phase_advanced=0)ORDER BY q.ordinal LIMIT 4`;
+const candidates = `
+  SELECT s.id AS stream_id, coalesce(h.phase, s.status) AS phase, r.host_revision,
+         coalesce(h.reason, 'first_observed') AS reason, coalesce(h.phase_advanced, 0) AS phase_advanced
+  FROM public__stream s
+  JOIN public__channel c ON c.id = s.channel_id
+  JOIN app_correction_revision r ON r.stream_id = s.id
+  LEFT JOIN ${base}cases h ON h.stream_id = s.id AND (
+    h.phase = s.status OR (h.phase = 'scheduled' AND h.state = 'pending' AND h.phase_advanced = 1)
+  )
+  WHERE s.status IN ('scheduled', 'live') AND s.is_hidden = 0
+    AND c.is_active = 1 AND c.review_status = 'approved'
+    AND length(r.host_revision) = 32
+    AND NOT EXISTS (SELECT 1 FROM ${base}state WHERE overflow = 1)
+    AND (
+      h.stream_id IS NULL OR (h.state = 'pending' AND h.next_ms <= ${clock})
+      OR (h.state = 'complete' AND h.host_revision <> r.host_revision)
+    )
+  ORDER BY coalesce(h.created_ms, 0), s.id, phase
+  LIMIT 8`;
+
+// The native singleton binds the original run and the current phase and revision before selecting a case.
+const acceptanceCandidates = `
+  SELECT s.id AS stream_id, q.phase, r.host_revision,
+         coalesce(h.reason, 'acceptance_selected') AS reason, coalesce(h.phase_advanced, 0) AS phase_advanced
+  FROM app_review_claude_acceptance_state a JOIN app_review_claude_acceptance_scopes q
+  JOIN public__stream s ON s.id = q.stream_id
+  JOIN public__channel c ON c.id = s.channel_id
+  JOIN app_correction_revision r ON r.stream_id = s.id
+  LEFT JOIN ${base}cases h ON h.stream_id = s.id AND h.phase = q.phase
+  WHERE a.id = 1 AND a.state = 'running'
+    AND a.logical_run_id   = (SELECT ${p('logicalRunId')} FROM ${cmd})
+    AND a.kernel_run_id    = (SELECT ${p('runId')} FROM ${cmd})
+    AND a.owner_id         = (SELECT ${p('ownerId')} FROM ${cmd})
+    AND a.run_deadline_ms  = (SELECT ${p('deadlineMs')} FROM ${cmd})
+    AND s.status = q.phase AND r.host_revision = q.host_revision AND s.is_hidden = 0
+    AND c.is_active = 1 AND c.review_status = 'approved'
+    AND NOT EXISTS (SELECT 1 FROM ${base}state WHERE overflow = 1)
+    AND (h.stream_id IS NULL OR (h.state IN ('pending', 'complete', 'missed') AND h.phase_advanced = 0))
+  ORDER BY q.ordinal
+  LIMIT 4`;
 
 const uuid=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const bytes=(v:string)=>Buffer.byteLength(v,'utf8');

@@ -1,3 +1,4 @@
+import { pg17Bin as pgBin } from '../test-helpers/postgres17.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,mkdtempSync,rmSync,existsSync,writeFileSync} from 'node:fs';
@@ -13,7 +14,7 @@ import {readTargetSchema,verifyCopy} from './copy-verifier.mjs';
 import {freezeCopy,inspectCopyFreeze,releaseCopyFreeze} from './copy-freeze.mjs';
 import {importTriggerPlan} from './copy-import-triggers.mjs';
 const req=createRequire(new URL('../../apps/worker/package.json',import.meta.url)),postgres=req('postgres'),web=createRequire(new URL('../../apps/web/package.json',import.meta.url)),tools=createRequire(web.resolve('wrangler/package.json'));
-const pgBin=['/opt/homebrew/opt/postgresql@17/bin','/usr/lib/postgresql/17/bin'].find(p=>existsSync(p+'/initdb')),catalog=JSON.parse(readFileSync(new URL('./fixtures/application-catalog.json',import.meta.url))),contract=createContract(catalog),id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),q=s=>'"'+s.replaceAll('"','""')+'"';
+const catalog=JSON.parse(readFileSync(new URL('./fixtures/application-catalog.json',import.meta.url))),contract=createContract(catalog),id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),q=s=>'"'+s.replaceAll('"','""')+'"';
 
 test('whole-source-shaped local PostgreSQL snapshot -> every application table -> frozen D1 proof -> fresh-generation restore',{skip:!pgBin?'Local PostgreSQL17 required; no hosted fallback':false},async t=>{
  const dir=mkdtempSync((existsSync('/private/tmp')?'/private/tmp':tmpdir())+'/copy-rehearsal-');let started=false,pg,other,mf;

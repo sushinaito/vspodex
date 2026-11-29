@@ -137,8 +137,7 @@ native reader. No synthetic or forced write was performed.
 Grok reported saving all four capability passages and the 3,478-byte Twitch section
 (LF/trim SHA-256 9be6a70e05002e80f768e3e5bcbe6a98949477b70b108d9b4461f8b80ccacb22).
 The routine panel independently showed the updated passages at 12:57:56 UTC,
-with Active on and the same :30 cron. See the detailed
-[rollout receipt](../../reviews/2026-09-14-grok-twitch-live-writer.md).
+with Active on and the same :30 cron.
 
 
 Stale revisions, conflicting memberships, locks and budget exhaustion defer

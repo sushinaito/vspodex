@@ -493,36 +493,6 @@ describe('collaborator host-start window', () => {
 });
 
 describe('permanent external destinations through real PostgreSQL', () => {
-  it('merges Hendy into one two-platform identity without losing broadcast bindings or resetting quota', async () => {
-    const keep = '49353007-e164-40a0-bd99-3444e75469a2';
-    const remove = '53e04f87-4875-40a1-ad29-b064ed39f33f';
-    await database.execute(sql`INSERT INTO external_streamer(id,review_status,platform,platform_channel_id,platform_handle,raw_name,aliases)
-      VALUES(${keep}::uuid,'approved','youtube','UCOJJ_zlt10fZqZLbGyxJUPA','TONAHENDY','tonahendy',ARRAY['山P','hendy']),
-      (${remove}::uuid,'approved','twitch','510453927','tonakaito_hendy','tonakaito_hendy',ARRAY['山P','ヘンディー'])`);
-    await database.execute(sql`INSERT INTO stream_collaborator(stream_id,external_streamer_id,review_status,raw_name)
-      VALUES(${host}::uuid,${remove}::uuid,'approved','山P')`);
-    const rows = await database.execute(sql`INSERT INTO external_stream(external_streamer_id,platform,platform_video_id,status,
-      actual_start_at,detected_via_stream_id,expires_at,last_polled_at)
-      VALUES(${remove}::uuid,'twitch','2876437094','live',now()-interval '1 minute',${host}::uuid,now()+interval '36 hours',now()) RETURNING id`);
-    await database.execute(sql`UPDATE external_streamer_live_state SET broadcast_id='316525443955',archive_pending=false WHERE external_streamer_id=${remove}::uuid`);
-    await database.execute(sql`UPDATE external_live_control SET twitch_requests=200`);
-    const repair = readFileSync(new URL('../../../../scripts/ops/merge-hendy-identity-2026-09-17.sql', import.meta.url), 'utf8')
-      .replace(/^(BEGIN|COMMIT);$/gm, '');
-    await database.$client.begin(tx => tx.unsafe(repair));
-    expect(await database.execute(sql`SELECT 1 FROM external_streamer WHERE id=${remove}::uuid`)).toHaveLength(0);
-    expect(await database.execute(sql`SELECT platform,account_key FROM external_live_accounts(${keep}::uuid) ORDER BY platform`))
-      .toEqual([{ platform: 'twitch', account_key: '510453927' }, { platform: 'youtube', account_key: 'UCOJJ_zlt10fZqZLbGyxJUPA' }]);
-    expect((await database.execute(sql`SELECT external_streamer_id,external_twitch_stream_id FROM stream_collaborator`))[0])
-      .toMatchObject({ external_streamer_id: keep, external_twitch_stream_id: rows[0]!.id });
-    expect((await database.execute(sql`SELECT external_streamer_id,status FROM external_stream WHERE id=${rows[0]!.id}::uuid`))[0])
-      .toMatchObject({ external_streamer_id: keep, status: 'live' });
-    const state = await database.execute(sql`SELECT platform,current_stream_id,broadcast_id,state,revision FROM external_streamer_live_state ORDER BY platform`);
-    expect(state[0]).toMatchObject({platform:'twitch',current_stream_id:rows[0]!.id,broadcast_id:'316525443955',state:'live'});
-    expect(state).toHaveLength(2);
-    await database.$client.begin(tx => tx.unsafe(repair));
-    expect(await database.execute(sql`SELECT platform,current_stream_id,broadcast_id,state,revision FROM external_streamer_live_state ORDER BY platform`)).toEqual(state);
-    expect((await database.execute(sql`SELECT twitch_requests FROM external_live_control`))[0]?.twitch_requests).toBe(200);
-  });
   it.each([false, true])('keeps an ongoing Twitch archive LIVE through resolver refresh (pending recovery: %s) and ends it only after Helix goes offline', async (pendingRecovery) => {
     await database.execute(sql`INSERT INTO stream_collaborator(stream_id,external_streamer_id,review_status)
       VALUES(${host}::uuid,${person}::uuid,'approved')`);

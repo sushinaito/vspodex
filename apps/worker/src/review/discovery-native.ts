@@ -1,10 +1,10 @@
-import {admissionStartedAt,YouTubeDispatchAuthorization,YouTubeClient} from '@tsukimi/platform';
+import {admissionStartedAt,resolveYouTubeDailyQuotaLimit,YouTubeDispatchAuthorization,YouTubeClient} from '@tsukimi/platform';
 import {createD1DiscoveryReaders,reserveReverseLookup,reserveReverseYouTube} from '@tsukimi/db/d1';
 import {createDiscoveryService} from './discovery';
 export interface NativeDiscoveryOptions {enabled?:boolean;key?:string;dailyLimit?:number;now?:()=>number}
 export function nativeDiscoveryOptions(options:NativeDiscoveryOptions={}) {
  const key=options.key??(process.env.YOUTUBE_API_KEYS??'').split(',')[0]?.trim();
- return {...options,key,enabled:(options.enabled??process.env.REVERSE_COLLAB_YOUTUBE_ENABLED==='1')&&!!key,dailyLimit:options.dailyLimit??Number(process.env.YOUTUBE_DAILY_QUOTA_LIMIT??60000)};
+ return {...options,key,enabled:(options.enabled??process.env.REVERSE_COLLAB_YOUTUBE_ENABLED==='1')&&!!key,dailyLimit:Math.min(60_000, options.dailyLimit??resolveYouTubeDailyQuotaLimit(process.env.YOUTUBE_DAILY_QUOTA_LIMIT))};
 }
 /** Explicit native composition. It shares the original service and real provider
  * adapter, including cache/coalescing and per-invocation provider limits.

@@ -56,6 +56,7 @@ describe('parseChannelInput (YouTube)', () => {
 
   it('rejects a clearly invalid input', () => {
     expect(() => parseChannelInput('//')).toThrow(PlatformError);
+    expect(() => parseChannelInput('https://example.org/@kaminariqpi')).toThrow(PlatformError);
   });
 
   it('strips surrounding whitespace', () => {
@@ -74,6 +75,12 @@ describe('parsePlaylistInput (YouTube)', () => {
 
   it('accepts a watch URL with list param', () => {
     expect(parsePlaylistInput('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890abcdef')).toBe('PL1234567890abcdef');
+  });
+
+  it('accepts YouTube short links but rejects playlist parameters on unrelated hosts', () => {
+    const id = 'PL1234567890abcdef';
+    expect(parsePlaylistInput('https://youtu.be/example?list=' + id)).toBe(id);
+    expect(() => parsePlaylistInput('https://notyoutube.com/playlist?list=' + id)).toThrow(PlatformError);
   });
 
   it('rejects a URL without list param', () => {

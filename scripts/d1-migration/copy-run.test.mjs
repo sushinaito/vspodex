@@ -28,6 +28,7 @@
  *   The synthetic source had no row that met such a trigger's condition; it has now (seedSource), and
  *   the import-trigger tests near the end add the time-dependent ones.
  */
+import { pg17Bin as pgBin } from '../test-helpers/postgres17.mjs';
 import {after, before, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync} from 'node:fs';
@@ -50,7 +51,6 @@ const cli = fileURLToPath(new URL('./copy-run.mjs', import.meta.url)), repo = fi
 const catalog = JSON.parse(readFileSync(new URL('./fixtures/application-catalog.json', import.meta.url))), contract = createContract(catalog), TABLES = contract.tables.length;
 const postgres = createRequire(new URL('../../apps/worker/package.json', import.meta.url))('postgres');
 const tools = createRequire(createRequire(new URL('../../apps/web/package.json', import.meta.url)).resolve('wrangler/package.json'));
-const pgBin = ['/opt/homebrew/opt/postgresql@17/bin', '/usr/lib/postgresql/17/bin'].find(path => existsSync(path + '/initdb'));
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0'), q = s => '"' + s.replaceAll('"', '""') + '"';
 const PASSWORD = 'pwMARKERd1copySecret', ROW = 'ROWMARK', SOURCE_ID = id(10), NAMESPACE = 'copy-run-local';
 const mode = path => statSync(path).mode & 0o777;
@@ -70,14 +70,24 @@ function observed(db) {
   const inner = new WeakMap(), state = {attempt: 0, failBefore: null, loseAfter: null, loseOnce: null, failReads: 0, failedReads: 0, forwarded: [], rowsWritten: 0, batches: 0,
     beforeChunk: null, beforeSql: null, afterLoss: null, onLoseOnce: null, legacyReceipt: false};
   const note = result => { for (const item of Array.isArray(result) ? result : [result]) state.rowsWritten += item?.meta?.rows_written ?? 0; return result; };
+  // Schema hashing and preparation of hundreds of freeze triggers can outlast the
+  // local Miniflare client's idle socket. Process pending close events before each
+  // proxy call. Forward every request once so the injected faults keep their meaning.
   const wrap = (statement, sql, values = []) => {
-    const wrapped = {bind: (...v) => wrap(statement.bind(...v), sql, v), all: async () => note(await statement.all()), run: async () => note(await statement.run()), first: (...a) => statement.first(...a), raw: (...a) => statement.raw(...a)};
+    const wrapped = {
+      bind: (...v) => wrap(statement.bind(...v), sql, v),
+      all: async () => { await new Promise(setImmediate); return note(await statement.all()); },
+      run: async () => { await new Promise(setImmediate); return note(await statement.run()); },
+      first: async (...args) => { await new Promise(setImmediate); return statement.first(...args); },
+      raw: async (...args) => { await new Promise(setImmediate); return statement.raw(...args); },
+    };
     inner.set(wrapped, {statement, sql, values});
     return wrapped;
   };
   return {state, db: {
     prepare: sql => { state.prepared = (state.prepared ?? 0) + 1; return wrap(db.prepare(sql), sql); },
     batch: async list => {
+      await new Promise(setImmediate);
       const items = list.map(statement => inner.get(statement));
       state.batches++;
       if (!items[0].sql.startsWith('INSERT INTO _d1_import_chunk')) {

@@ -23,3 +23,10 @@ export function formatLegalDate(day: string, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' })
     .format(new Date(`${day}T00:00:00Z`));
 }
+
+/** These pages are prerendered, so configure the public inbox before building. */
+export function getLegalContactEmail(): string | null {
+  const value = process.env.LEGAL_CONTACT_EMAIL?.trim();
+  if (!value || !/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(value)) return null;
+  return value;
+}

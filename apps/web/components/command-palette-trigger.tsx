@@ -11,7 +11,6 @@ import { CommandPalette } from '@/components/command-palette';
  *   - `/` when no input/textarea/contenteditable is focused — vim-style
  *     focus-into-search shortcut that mustn't fight with the YT chat input,
  *     comment boxes, etc.
- *   - `Escape` while open
  *
  * Also exposes a custom `tsubaki:open-cmdk` window event so other
  * components (the header's mobile search icon) can open the palette
@@ -48,18 +47,6 @@ export function CommandPaletteTrigger() {
         e.preventDefault();
         setOpen(true);
         return;
-      }
-
-      // Escape — only handled here when the palette is open AND the
-      // event hasn't already been swallowed by the palette's internal
-      // onKeyDown. The palette's keydown handler stops the prop on the
-      // way up, so this path is for the edge case where focus has
-      // escaped the dialog.
-      if (e.key === 'Escape') {
-        setOpen((prev) => {
-          if (!prev) return prev;
-          return false;
-        });
       }
     }
 

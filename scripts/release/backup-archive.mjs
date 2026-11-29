@@ -1,7 +1,7 @@
 // Local authenticated encryption only. No DB connection, upload or scheduler.
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, linkSync, lstatSync, mkdirSync,
-  openSync, closeSync, readSync, readFileSync, statSync, unlinkSync, writeFileSync, chmodSync } from 'node:fs';
+  openSync, closeSync, readSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { execFileSync } from 'node:child_process';
@@ -12,15 +12,24 @@ const MAGIC = 'TSUKIMI-BACKUP-1 ';
 export const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 
 export function privateDirectory(directory) {
-  mkdirSync(directory, { recursive: true, mode: 0o700 });
-  if (lstatSync(directory).isSymbolicLink()) throw new Error('Backup directory must not be a symbolic link');
+  const created = mkdirSync(directory, { recursive: true, mode: 0o700 }) !== undefined;
+  const info = lstatSync(directory);
+  if (!info.isDirectory()) throw new Error('Backup directory must be a plain directory');
   if (process.platform === 'win32') {
-    // Replace the DACL in one operation, including explicit old grants. An
-    // icacls /grant alone would leave unrelated explicit readers in place.
+    // Set a private ACL only on a new directory. Inspect existing permissions in place.
     execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
       $ErrorActionPreference = 'Stop'
       $ownerSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
       $systemSid = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+      if ($env:TSUKIMI_CREATED_BACKUP_DIR -eq 'false') {
+        $existing = Get-Acl -LiteralPath $env:TSUKIMI_PRIVATE_BACKUP_DIR
+        $readers = $existing.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
+        if ($existing.GetOwner([System.Security.Principal.SecurityIdentifier]) -ne $ownerSid -or
+            @($readers | Where-Object { $_.AccessControlType -eq 'Allow' -and $_.IdentityReference -notin @($ownerSid, $systemSid) }).Count) {
+          throw 'Choose a dedicated, private backup directory.'
+        }
+        return
+      }
       $acl = [System.Security.AccessControl.DirectorySecurity]::new()
       $acl.SetAccessRuleProtection($true, $false)
       foreach ($sid in @($ownerSid, $systemSid)) {
@@ -28,8 +37,10 @@ export function privateDirectory(directory) {
           $sid, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
       }
       [System.IO.Directory]::SetAccessControl($env:TSUKIMI_PRIVATE_BACKUP_DIR, $acl)
-    `], { stdio: 'pipe', env: { ...process.env, TSUKIMI_PRIVATE_BACKUP_DIR: directory } });
-  } else chmodSync(directory, 0o700);
+    `], { stdio: 'pipe', env: { ...process.env, TSUKIMI_PRIVATE_BACKUP_DIR: directory, TSUKIMI_CREATED_BACKUP_DIR: String(created) } });
+  } else if (info.uid !== process.getuid() || (info.mode & 0o077) !== 0) {
+    throw new Error('Choose a dedicated, private backup directory.');
+  }
 }
 
 export function createRecoveryKey(keyFile) {

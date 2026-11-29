@@ -250,9 +250,14 @@ describe('PR 3 chrome, watch reliability & discovery regressions', () => {
         </I18nProvider>,
       );
     });
-    const text = host.textContent ?? '';
+    const options = Array.from(document.querySelectorAll('[role="dialog"] [role="listbox"] [role="option"]'));
     for (const path of ['/clips', '/events', '/category', '/channels/chat', '/notes', '/history', '/updates']) {
-      expect(text).toContain(path);
+      const option = options.find((row) => row.querySelector('.ts-cmdk-row__meta')?.textContent === path);
+      expect(option, `Missing page option for ${path}`).toBeDefined();
+      await act(async () => {
+        option!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      });
+      expect(navMocks.push).toHaveBeenLastCalledWith(path);
     }
   });
 

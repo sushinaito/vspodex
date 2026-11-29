@@ -1,12 +1,8 @@
 /**
- * Long-running daemon for Render free-tier deployment.
- *
- * The "background worker" service type is paid-only on Render, so we package
- * the polling loop as a "web service" — a process that exposes HTTP — even
- * though no real client calls our endpoints. The minimum HTTP surface (a
- * /health probe and a default 200 response) satisfies Render's health check
- * and gives an external GitHub Actions cron something to ping every 5 min
- * to defeat the 15-min spin-down. (Pattern stolen from vspo-proxy.)
+ * Long-running polling daemon with an HTTP listener for review integrations,
+ * monitoring, and Render's deployment health check. Continuous
+ * polling requires an always-on service. The health-listener pattern was
+ * inspired by vspo-proxy.
  *
  * Layout vs runPoll:
  *   - runPoll spins until SIGINT/SIGTERM. We reuse it untouched.
@@ -171,7 +167,7 @@ const SCHEDULED_PHANTOM_CLEANUP = { reverseMentions: true, dryRun: false, limit:
  * times are load-bearing. 08:30 UTC is midnight Pacific — the YouTube quota
  * day boundary (see youtubeQuotaDay()) — so the playlist walk claims a fresh
  * budget, and both sit outside JP/EN streaming primetime so they don't contend
- * with live-stream polling for the shared 60k/day ceiling. Do not "tidy" these
+ * with live-stream polling for the shared daily project allowance. Do not "tidy" these
  * into a round hour.
  *
  * Both jobs already bail when getQuotaSnapshot() reports any non-normal mode,

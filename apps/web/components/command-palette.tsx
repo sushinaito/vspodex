@@ -1,5 +1,7 @@
 'use client';
 
+import { createPortal } from 'react-dom';
+import { useFocusTrap } from './use-focus-trap';
 import { useRouter } from 'next/navigation';
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { GlassBackdrop } from '@/components/glass-backdrop';
@@ -85,6 +87,8 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
   const dialogTitleId = useId();
   const listboxId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const dialogRef = useFocusTrap<HTMLDivElement>(true, { initialFocus: inputRef, onEscape: onClose });
 
   const [value, setValue] = useState('');
   const deferred = useDeferredValue(value);
@@ -206,15 +210,6 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
     return out;
   }, [filteredPages, results, categories, songs]);
 
-  // Focus the input on mount. Using rAF avoids fighting any open-frame
-  // layout transition.
-  useEffect(() => {
-    const id = window.requestAnimationFrame(() => {
-      inputRef.current?.focus();
-    });
-    return () => window.cancelAnimationFrame(id);
-  }, []);
-
   function navigate(item: Item | undefined) {
     if (!item) return;
     onClose();
@@ -222,11 +217,6 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      onClose();
-      return;
-    }
     if (e.key === 'ArrowDown') {
       if (items.length === 0) return;
       e.preventDefault();
@@ -244,16 +234,6 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
       e.preventDefault();
       navigate(items[Math.min(active, items.length - 1)]);
       return;
-    }
-    if (e.key === 'Tab') {
-      // Focus trap — only the input is focusable in the palette; rows are
-      // mouse/keyboard-nav targets (highlighted via state, not via focus),
-      // so Tab should just wrap back to the input rather than escape into
-      // the page underneath.
-      if (e.target === inputRef.current) {
-        e.preventDefault();
-        inputRef.current?.focus();
-      }
     }
   }
 
@@ -273,13 +253,14 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
   const streamSlice = items.filter((i) => i.kind === 'stream');
   const empty = items.length === 0;
 
-  return (
+  return createPortal(
     <div
       className="ts-cmdk-backdrop"
       role="presentation"
       onMouseDown={onBackdropMouseDown}
     >
       <div
+        ref={dialogRef}
         className="ts-cmdk-panel ts-glass"
         role="dialog"
         aria-modal="true"
@@ -477,7 +458,8 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
           )}
         </ul>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

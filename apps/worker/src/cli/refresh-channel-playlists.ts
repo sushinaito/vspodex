@@ -12,8 +12,7 @@
  *
  * Quota cost: 1 unit per playlists.list page (50 playlists) + 1 unit per
  * playlistItems.list page (50 items) per playlist. Typical channel: ~10
- * playlists × ~30 items = ~11 units. Full roster (~50 channels) ≈ 550 units;
- * <1% of the 60k daily ceiling. The job bails entirely when the existing
+ * playlists × ~30 items = ~11 units. The full roster (~50 channels) costs approximately 550 units. The job bails entirely when the existing
  * poll-loop quota throttle reports any non-normal state — it's the lowest
  * priority work in the suite and shouldn't compete with live-stream polling.
  *

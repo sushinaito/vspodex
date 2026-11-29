@@ -806,9 +806,8 @@ async function applySnapshotLocked(
  * / "waiting for streamer" cards. Idle channels get 5 minutes — short
  * enough that a "channel just went live" transition is detected within ~5
  * min even if WebSub fails to deliver the notification. At ~30 idle channels
- * × 12 polls/hr × 24 hr × 3 quota units = ~26k YT units/day, comfortable
- * inside the 60k ceiling. The quota guard tightens further when usage
- * climbs.
+ * × 12 polls/hr × 24 hr × 3 quota units = ~26k YouTube units/day before throttling.
+ * The quota guard reduces polling as project usage climbs.
  */
 export function pickPollIntervalSeconds(args: {
   liveCount: number;

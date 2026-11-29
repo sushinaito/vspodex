@@ -2,6 +2,16 @@ import { PlatformError } from '../types';
 
 type ChannelRef = { kind: 'id' | 'handle' | 'username'; value: string };
 
+function parseYouTubeUrl(input: string, allowShortLinks = false): URL {
+  const url = new URL(input);
+  const youtube = url.hostname === 'youtube.com' || url.hostname.endsWith('.youtube.com');
+  if (!['http:', 'https:'].includes(url.protocol) ||
+      !(youtube || (allowShortLinks && url.hostname === 'youtu.be'))) {
+    throw new Error('Expected a YouTube URL');
+  }
+  return url;
+}
+
 export function parseChannelInput(input: string): ChannelRef {
   const t = input.trim();
   // Bare channel ID (UCxxxxxxxxxxxxxxxxxxxxxx — 24 chars, starts with UC)
@@ -15,7 +25,7 @@ export function parseChannelInput(input: string): ChannelRef {
   if (/^@[\p{L}\p{N}\p{M}._-]{2,}$/u.test(t)) return { kind: 'handle', value: t.slice(1) };
   // URL forms
   try {
-    const u = new URL(t);
+    const u = parseYouTubeUrl(t);
     const path = u.pathname.replace(/^\/+|\/+$/g, '');
     const parts = path.split('/');
     if (parts[0] === 'channel' && parts[1]) return { kind: 'id', value: parts[1] };
@@ -47,7 +57,7 @@ export function parsePlaylistInput(input: string): string {
   }
   if (/^[A-Za-z0-9_-]{13,150}$/.test(t) && !/^https?:\/\//i.test(t)) return t;
   try {
-    const u = new URL(t);
+    const u = parseYouTubeUrl(t, true);
     const list = u.searchParams.get('list');
     if (list && /^[A-Za-z0-9_-]{13,150}$/.test(list)) return list;
   } catch {

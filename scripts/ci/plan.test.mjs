@@ -39,7 +39,8 @@ test('SQL writer dependencies include lockfiles, shared packages and the base Vi
     'scripts/ci/plan.mjs', '.github/workflows/ci.yml', 'patches/postgres@3.4.5.patch',
     'apps/worker/src/review/store.ts', 'scripts/db/roles/grok_bot_corrections_role.sql',
     'apps/worker/src/lib/cursor-review-drain.ts', 'apps/worker/src/lib/cursor-review.postgres.integration.ts',
-    'docs/automations/grok-second-pass/batch-mode.sql']) {
+    'docs/automations/grok-second-pass/batch-mode.sql', 'docs/automations/claude-reviewer-v1.md',
+    'docs/automations/grok-second-pass/d1/SWEEP.md']) {
     assert.deepEqual(planChanges([path]), { validate: true, postgres: true }, path);
   }
 });

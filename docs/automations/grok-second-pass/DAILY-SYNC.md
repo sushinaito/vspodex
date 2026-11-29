@@ -298,10 +298,7 @@ runner's backup; Cursor and Grok have different connection instructions.
 
 ## Verification
 
-The initial setup verified both existing GitHub connectors with one setup
-comment each, including the [33-second Cursor log-only run](https://cursor.com/agents/bc-2563d934-27cc-456d-b7dd-c059ff98d6b2).
-Only Issues write permission was added/upgraded with the user's authorization;
-tokens and their existing repository selections were preserved.
+The initial setup verified that both runners could post a bounded issue comment with their existing repository access.
 
 For v2, all nine Cursor prompts were saved, reloaded and compared exactly;
 models, schedules, enabled states and GitHub connections were verified.

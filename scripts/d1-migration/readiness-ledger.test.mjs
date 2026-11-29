@@ -24,61 +24,48 @@ test('no item remains open once the ledger is applied: the runtime is ready',()=
   assert.deepEqual(strict.statements.map(s=>s.sql),plan.statements.map(s=>s.sql),'the strict and local schemas are the same statements');
 });
 
-test('the Auth boundary is an owner-accepted decision backed by the runbook, tests and attestation',()=>{
-  const plan=buildSchema(catalog);
-  const auth=plan.resolved.find(r=>r.key==='auth-boundary');
-  assert.ok(auth,'auth-boundary resolved');assert.equal(auth.resolution,'accepted');
+// Production attestations, runbooks and subtitle generation are private. Keep
+// their provenance in the historical ledger. Verify all shipped evidence here
+// so a newly missing test or source file still fails the public build.
+const privateEvidence=new Set([
+  'docs/d1-migration-attestations.md','docs/runbook-account-deletion.md',
+  'docs/runbook-d1-auth-identity.md','docs/campaigns/README.md',
+  'scripts/d1-migration/web-subtitle-runner.test.mjs',
+  'scripts/local-asr/older-batch.test.mjs','scripts/local-asr/runner-store.test.mjs',
+  'scripts/local-asr/timing-pipeline.test.mjs',
+]);
+
+test('the Auth boundary records the deletion order and public reconciliation tests',()=>{
   const entry=RESOLUTIONS.find(r=>r.key==='auth-boundary');
-  for(const path of ['docs/runbook-account-deletion.md','docs/runbook-d1-auth-identity.md','docs/d1-migration-attestations.md','scripts/d1-migration/auth-identity-delete.test.mjs','scripts/d1-migration/auth-identity-reconcile.test.mjs','scripts/d1-migration/copy-orphans.test.mjs'])assert.ok(entry.evidence.includes(path),'evidence '+path);
+  assert.equal(entry.resolution,'accepted');
   assert.match(entry.note,/D1 first/);assert.match(entry.note,/orphan/i);
-  const attestation=readFileSync(root+'docs/d1-migration-attestations.md','utf8');
-  assert.match(attestation,/2026-10-01/);assert.match(attestation,/258/);assert.match(attestation,/261/);
-  assert.doesNotMatch(attestation,/## Still open[\s\S]*Auth boundary/,'the Auth boundary is no longer listed as open');
+  for(const path of ['auth-identity-delete','auth-identity-reconcile','copy-orphans']){
+    assert.ok(entry.evidence.includes('scripts/d1-migration/'+path+'.test.mjs'));
+  }
 });
 
-// As of 2026-10-03 nobody has decided 0118's five native differences or
-// reported them to the owner, so the attestation must not read as approval:
-// a reviewer or release gate could merge or cut over on it. When the decision
-// is made, record it in the 0118 section with where it was recorded, and
-// update this test in the same change.
-test('0118\'s native differences carry the coordinator decision reported to the owner',()=>{
-  const attestation=readFileSync(root+'docs/d1-migration-attestations.md','utf8');
-  const section=attestation.match(/\n## CR Cup scheduled discovery \(migration 0118\)[^\n]*\n[\s\S]*?(?=\n## )/)?.[0];
-  assert.ok(section,'the 0118 section');
-  assert.match(section,/^Decision \(coordinator, 2026-10-03, reported to the owner\):/m,'0118 records the decision');
-  assert.doesNotMatch(section,/Decision pending/,'0118 no longer says pending');
-  assert.match(section,/accepted deviation above, extended to 0118/,'item 5 is the accepted deviation extended to 0118');
-  // The subtest that pins item 5 is named the same way, and the section cites that name.
-  const pin='accepted deviation, clock resolution (0118)';
-  assert.ok(section.includes(`"${pin}: …"`),'the 0118 section cites the item-5 subtest');
-  const suite=readFileSync(root+'scripts/d1-migration/web-external-live.test.mjs','utf8');
-  assert.ok(suite.includes(`t.test('${pin}:`),'web-external-live names the item-5 subtest');
-  assert.ok(!suite.includes('deviation pending decision, clock resolution (0118)'),'web-external-live no longer calls 0118 pending');
-  const clock=attestation.match(/\n### 3\. Clock resolution\n[\s\S]*?(?=\n### )/)?.[0];
-  assert.ok(clock,'the clock-resolution section');
-  assert.match(clock,/it also covers migration 0118/,'the accepted deviation covers 0118');
-  const earlier=attestation.match(/\n## CR Cup cup-start window \(migration 0117\)[^\n]*\n[\s\S]*?(?=\n## )/)?.[0];
-  assert.ok(earlier,'the 0117 section');
-  assert.match(earlier,/item 6's deviation is extended there/,'0117 points to the extension');
-});
-
-test('every resolution names a known kind and evidence that exists in the repository',()=>{
+test('every resolution identifies its evidence and every public artifact exists',()=>{
   const keys=new Set();
   for(const r of RESOLUTIONS) {
     assert.ok(!keys.has(r.key),'duplicate ledger key '+r.key);keys.add(r.key);
     assert.ok(KINDS.has(r.resolution),r.key+': '+r.resolution);
     assert.ok(Array.isArray(r.evidence)&&r.evidence.length>0,r.key+' has no evidence');
-    for(const path of r.evidence)assert.ok(existsSync(root+path),`${r.key}: missing evidence ${path}`);
+    for(const path of r.evidence.filter(p=>!privateEvidence.has(p)))assert.ok(existsSync(root+path),`${r.key}: missing evidence ${path}`);
     if(r.resolution!=='ported')assert.ok(typeof r.note==='string'&&r.note.length>20,r.key+' needs a note explaining the decision');
   }
 });
 
-test('a ported function or trigger is exercised by name in at least one evidence test',()=>{
+test('public ports of functions and triggers are exercised by name in their evidence tests',()=>{
   for(const r of RESOLUTIONS.filter(r=>r.resolution==='ported'&&/^(function|trigger|constraint-trigger):/.test(r.key))) {
     const name=r.name??r.key.replace(/^[a-z-]+:/,'').replace(/\(.*$/,'').split('.').pop();
     const tests=r.evidence.filter(p=>p.endsWith('.test.mjs'));
     assert.ok(tests.length,r.key+' has no test evidence');
-    assert.ok(tests.some(p=>readFileSync(root+p,'utf8').includes(name)),`${r.key}: no evidence test mentions ${name}`);
+    const published=tests.filter(p=>!privateEvidence.has(p));
+    if(!published.length) {
+      assert.match(r.key,/^function:subtitle_runner_api\./,'only the private subtitle runner has no public test');
+      continue;
+    }
+    assert.ok(published.some(p=>readFileSync(root+p,'utf8').includes(name)),`${r.key}: no evidence test mentions ${name}`);
   }
 });
 

@@ -1,4 +1,4 @@
-import { admissionStartedAt, YouTubeDispatchAuthorization, YouTubeClient, type YouTubeAdmissionReceipt } from '@tsukimi/platform';
+import { admissionStartedAt, resolveYouTubeDailyQuotaLimit, YouTubeDispatchAuthorization, YouTubeClient, type YouTubeAdmissionReceipt } from '@tsukimi/platform';
 import type postgres from 'postgres';
 import { sql as statement, executeYouTubeCommit } from '@tsukimi/db';
 import { db } from '../lib/db';
@@ -139,11 +139,12 @@ export function createProductionDiscovery(reader:postgres.Sql) {
   const service=createDiscoveryService({read:(id,suspects)=>readDiscovery(reader,id,suspects),
     identities:(channels,hostId)=>readIdentities(reader,channels,hostId),
     reserve:async(kind)=>{
+      // The reservation functions accept project limits up to 60,000 units.
+      const limit = Math.min(60_000, resolveYouTubeDailyQuotaLimit(process.env.YOUTUBE_DAILY_QUOTA_LIMIT));
       if (kind==='lookup') {
-        const [r]=await reader`SELECT public.reserve_reverse_collaborator('lookup','',60000) AS allowed`;
+        const [r]=await reader`SELECT public.reserve_reverse_collaborator('lookup','',${limit}) AS allowed`;
         return r?.allowed===true;
       }
-      const limit=Number(process.env.YOUTUBE_DAILY_QUOTA_LIMIT??60000);
       const started=admissionStartedAt();
       const rows=await executeYouTubeCommit(db,statement`SELECT public.reserve_reverse_collaborator_v2(
         ${kind},${key!.slice(-6)},${limit}) AS permit`,3000);

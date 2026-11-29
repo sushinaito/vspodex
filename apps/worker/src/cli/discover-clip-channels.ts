@@ -33,8 +33,8 @@
  *   - The job refuses to start unless the shared quota throttle is 'normal'.
  *
  * Typical monthly run: 11 group templates × 1 page = 1,100 units, plus 1 unit
- * per candidate verified. Against a 60k ceiling and a ~1.7k quiet-day
- * baseline, that is affordable every month with room to spare.
+ * per candidate verified. The monthly run draws from the same project
+ * allowance as polling and other discovery work.
  *
  * Usage:
  *   tsukimi-worker discover-clip-channels [--dry-run] [--max-units N]

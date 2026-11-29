@@ -41,9 +41,15 @@ test('actual music duration refresh reads and corrects the catalog through one n
   const savedEnv=Object.fromEntries(ENV.map(k=>[k,process.env[k]])),savedFetch=globalThis.fetch;
   let pg,mf;
   const f=globalThis.__durations={now:MS,pg:null,pgCalls:0,fetch:null};
+  const configureEnvironment = () => {
+    for (const key of ENV) delete process.env[key];
+    process.env.YOUTUBE_API_KEYS = KEY;
+    process.env.INTERNAL_API_SECRET = SECRET;
+    // The ledger race exercises the final unit of this explicit project grant.
+    process.env.YOUTUBE_DAILY_QUOTA_LIMIT = '60000';
+  };
   try{
-    for(const k of ENV)delete process.env[k];
-    process.env.YOUTUBE_API_KEYS=KEY;process.env.INTERNAL_API_SECRET=SECRET;
+    configureEnvironment();
     globalThis.fetch=async()=>{throw Error('Real provider access is forbidden in this test');};
     const built=await tools('esbuild').build({
       stdin:{resolveDir:root,contents:`
@@ -169,8 +175,7 @@ test('actual music duration refresh reads and corrects the catalog through one n
       }
       calls=reads=writes=bytes=http=0;log=[];after=null;dispatches=[];durations=new Map();failOn=0;backend='d1';
       f.pgCalls=0;
-      for(const k of ENV)delete process.env[k];
-      process.env.YOUTUBE_API_KEYS=KEY;process.env.INTERNAL_API_SECRET=SECRET;
+      configureEnvironment();
     };
     const put=async rows=>{
       for(const row of rows){
@@ -301,6 +306,30 @@ test('actual music duration refresh reads and corrects the catalog through one n
       log=[];dispatches=[];
       await inside(()=>post(r.current,JSON.stringify({limit:6})));
       assert.deepEqual(dispatches[0].ids,[11,2,4,6,1,3].map(video));
+    });
+
+    await t.test('a cursor visits each eligible performance exactly once on both backends', async () => {
+      await reset();
+      await put(small());
+      durations = smallProvider();
+      for (const target of ['pg', 'd1']) {
+        backend = target;
+        const run = target === 'pg' ? source : inside;
+        let cursor = null;
+        const visited = [];
+        do {
+          dispatches = [];
+          const response = await run(() => post(r.current, JSON.stringify({ limit: 2, cursor })));
+          assert.equal(response.status, 200);
+          const page = JSON.parse(response.body);
+          visited.push(...dispatches.flatMap(row => row.ids));
+          if (page.nextCursor !== null) assert.ok(page.nextCursor > (cursor ?? ''));
+          cursor = page.nextCursor;
+        } while (cursor !== null);
+        assert.deepEqual(visited, [1, 2, 3, 4, 5, 6, 11].map(video));
+        const invalid = await run(() => post(r.current, JSON.stringify({ cursor: 'invalid' })));
+        assert.equal(invalid.status, 400);
+      }
     });
 
     await t.test('an empty catalog performs one read and no provider request',async()=>{

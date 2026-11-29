@@ -8,10 +8,9 @@ describe('resolveYouTubeDailyQuotaLimit', () => {
     expect(resolveYouTubeDailyQuotaLimit('   ')).toBe(YOUTUBE_DAILY_QUOTA_DEFAULT);
   });
 
-  it("defaults to 60000, not Google's unrequested 10000", () => {
-    // Regression guard: the old default throttled every runtime that forgot
-    // the env var at ~1/6 of the real ceiling, and the cron reported success.
-    expect(YOUTUBE_DAILY_QUOTA_DEFAULT).toBe(60_000);
+  it('uses the standard project quota until an approved limit is configured', () => {
+    expect(YOUTUBE_DAILY_QUOTA_DEFAULT).toBe(10_000);
+    expect(resolveYouTubeDailyQuotaLimit('60000units')).toBe(10_000);
   });
 
   it('honours a valid explicit override', () => {

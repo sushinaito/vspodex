@@ -11,7 +11,7 @@
  * Body: `{ "tags": ["streams", ...] }`. Each is passed to `revalidateTag`.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { readSignedInternalBody } from '@/lib/security/internal-webhook';
 import { revalidateTag } from 'next/cache';
 import { invalidatePublicReads } from '@/lib/cache/public-read-cache';
 
@@ -23,27 +23,8 @@ export const runtime = 'nodejs';
 const ALLOWED_TAGS = new Set(['streams', 'poll-freshness', 'list-all-channels', 'clips']);
 
 export async function POST(request: NextRequest) {
-  const secret = process.env.INTERNAL_API_SECRET;
-  if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
-      console.error('revalidate: refusing POST — INTERNAL_API_SECRET not configured');
-      return new NextResponse('Server misconfigured', { status: 500 });
-    }
-    return new NextResponse('Signature required', { status: 401 });
-  }
-
-  const body = await request.text();
-  const sigHeader = request.headers.get('x-tsubaki-signature') ?? '';
-  const m = /^sha256=([a-f0-9]+)$/i.exec(sigHeader);
-  if (!m) return new NextResponse('Missing signature', { status: 400 });
-  const expected = createHmac('sha256', secret).update(body).digest('hex');
-  const got = m[1]!;
-  if (
-    expected.length !== got.length ||
-    !timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(got, 'hex'))
-  ) {
-    return new NextResponse('Bad signature', { status: 403 });
-  }
+  const body = await readSignedInternalBody(request);
+  if (body instanceof Response) return body;
 
   let parsed: { tags?: unknown };
   try {

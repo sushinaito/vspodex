@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 // data fixtures, SQL, workflow changes and unknown paths keep the full gate.
 function isDocumentation(path) {
   return /^(?:README|AGENTS|CLAUDE)\.md$/.test(path)
-    || /^docs\/.*\.md$/.test(path)
+    || (path.startsWith('docs/') && !path.startsWith('docs/automations/') && path.endsWith('.md'))
     || /^\.claude\/skills\/.*\.md$/.test(path);
 }
 
@@ -15,7 +15,7 @@ function affectsPostgres(path) {
     || /^apps\/worker\/src\/(?:lib\/(?:playlist-reconcile|websub-renewal-policy|worker-efficiency\.postgres\.integration)|cli\/(?:websub-renew|refresh-channel-playlists))[^/]*\.ts$/.test(path)
     || /^(?:apps\/worker\/src\/review\/|scripts\/db\/roles\/grok_bot_corrections_role\.sql$)/.test(path)
     || /^apps\/worker\/src\/lib\/(?:link-reverse-mentions|group-events|review-event|cursor-review)[^/]*\.ts$/.test(path)
-    || path === 'docs/automations/grok-second-pass/batch-mode.sql'
+    || path.startsWith('docs/automations/')
     || /^apps\/worker\/(?:vitest.*\.ts|tsconfig\.json|package\.json)$/.test(path)
     || /^apps\/web\/(?:vitest.*\.ts|tsconfig\.json|package\.json)$/.test(path)
     || /^(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.base\.json|\.nvmrc|\.npmrc)$/.test(path)

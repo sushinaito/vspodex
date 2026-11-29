@@ -83,7 +83,7 @@
  * few-minute overlap of two processes add one run between them): 376/392/408 on 23/24/25-hour
  * days. The daily job spends at most 150 units a claim, and serve.ts never retakes its slot
  * within 24 hours, so one Pacific day holds at most 2 claims (the second only after a first boot
- * or an outage of 11.5 h or more). Ceiling 676/692/708 units, about 1.2% of 60k. The shared 0.75
+ * or an outage of 11.5 h or more). Ceiling 676/692/708 units across the three scenarios. The shared 0.75
  * background gate is the hard stop; manual CLI runs (at most 300 units each, refused without
  * headroom) come on top.
  */

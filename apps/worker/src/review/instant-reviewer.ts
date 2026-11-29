@@ -1,4 +1,5 @@
 import { IDENTITY_ACCOUNT_FORMATS, IDENTITY_LOOKUP_SQL, identitySearchTerm, TOURNAMENT_ROSTER_LOOKUP_ROWS, TOURNAMENT_ROSTER_LOOKUP_SQL, foldRosterText, rosterSearchTerm } from '@tsukimi/db/d1';
+import type { InstantReviewSpendLedger, ReviewReservation } from './instant-review-budget';
 import type { RosterAvatar } from './roster-avatars';
 /**
  * Instant stream review: when a stream is newly scheduled or goes live, one
@@ -6,8 +7,8 @@ import type { RosterAvatar } from './roster-avatars';
  * siblings as context): it verifies the stream type, confirms or repairs
  * collaborator chips, researches new guests (web search, Twitch lookup) and
  * creates or approves their identities, and adds tournament teammates, all
- * through the guarded corrections writer. A small loop: no ledger tables, no
- * startup windows. Streams that changed before this process started are left
+ * through the guarded corrections writer. Each paid request reserves its budget
+ * in D1 before dispatch. Streams that changed before this process started are left
  * to the daily review pass, so a restart never replays old work.
  */
 
@@ -54,7 +55,8 @@ export interface InstantReviewerLimits {
   recheckPollMs: number;
 }
 export interface InstantReviewerDeps {
-  /** Bounded read-only D1 query. */
+  spendLedger: InstantReviewSpendLedger;
+  /** Bounded D1 queries for review evidence and counters. */
   query(sql: string, params: unknown[]): Promise<Array<Record<string, any>>>;
   /** The guarded corrections writer (same named tools as /mcp/corrections). */
   corrections: { call(name: 'review_snapshot' | 'review_collaborator' | 'review_find_collaborators' | 'review_classification' | 'review_twitch_lookup' | 'review_external_identity', input: unknown): Promise<unknown> };
@@ -115,6 +117,7 @@ const LIMIT_RETRY_MS = 2 * 60_000;
 const RETRY_HORIZON_MS = 20 * 60_000;
 /** How often held streams and pending retries are looked at again, without a wake. */
 const RECHECK_MS = 60_000;
+const SPEND_RECHECK_MS = 5 * 60_000;
 /** A duplicate rejection whose kept chip could not be read back is checked again for this long, then given up with a
  * warning (the writer's latch recovers within minutes). Reviews are held meanwhile, so it is the retry horizon. */
 const RESTORE_HORIZON_MS = RETRY_HORIZON_MS;
@@ -659,6 +662,8 @@ export interface InstantReviewerStatus {
   /** Reviews are held because the corrections writer is not accepting writes; writerRetries are due another review. */
   writerHeld: boolean; writerRetries: number;
   reviewedToday: number; skippedToday: number; failedToday: number; writesToday: number;
+  /** Whether this worker has loaded today's durable total since startup or UTC midnight. */
+  spendLoaded: boolean;
   spentUsdToday: number; capped: boolean;
 }
 
@@ -671,19 +676,41 @@ export function createInstantReviewer(deps: InstantReviewerDeps) {
   let running: Promise<InstantRunSummary> | undefined;
   let closed = false, dirty = false;
   /** One UTC day's spend. A request settles against the day that admitted it, even if it completes after midnight. */
-  interface Budget { day: string; spent: number; capped: boolean }
-  let budget: Budget = { day: '', spent: 0, capped: false };
+  interface Budget { day: string; spent: number; capped: boolean; loaded: boolean; retryAt: number }
+  let budget: Budget = { day: '', spent: 0, capped: false, loaded: false, retryAt: 0 };
   const counts = { reviewed: 0, skipped: 0, failed: 0, writes: 0, lineups: 0 };
   let lastRunAt: string | null = null, lastError: string | null = null;
 
   const rollDay = () => {
     const d = new Date(now()).toISOString().slice(0, 10);
-    if (d !== budget.day) { budget = { day: d, spent: 0, capped: false }; counts.reviewed = counts.skipped = counts.failed = counts.writes = counts.lineups = 0; }
+    if (d !== budget.day) { budget = { day: d, spent: 0, capped: false, loaded: false, retryAt: 0 }; counts.reviewed = counts.skipped = counts.failed = counts.writes = counts.lineups = 0; }
   };
   /** Not even the smallest review turn (its output ceiling plus its web search reserve) still fits under the cap. */
   const SEARCH_RESERVE = instantReviewerTools.reduce((n, t) => n + ('type' in t && t.type === WEB_SEARCH ? t.max_uses : 0), 0) * SEARCH_RESERVE_USD;
   const exhausted = (b: Budget = budget) => b.spent + limits.maxTokens * 10 / 1_000_000 + SEARCH_RESERVE > limits.dailyUsdCap;
   class CapReached extends Error {}
+  class SpendUnavailable extends Error {}
+  let pendingSettlement: (() => Promise<void>) | undefined;
+  async function settleCharge(b: Budget, charge: ReviewReservation, usd: number) {
+    // Acknowledgement may be lost after commit. Before admitting another call,
+    // retry the same absolute cost and original request ID.
+    pendingSettlement = () => deps.spendLedger.settle(charge, usd);
+    await accessSpendLedger(b, pendingSettlement);
+    pendingSettlement = undefined;
+  }
+  async function accessSpendLedger<T>(b: Budget, operation: () => Promise<T>): Promise<T> {
+    try {
+      return await operation();
+    } catch (cause) {
+      b.loaded = false;
+      b.retryAt = now() + SPEND_RECHECK_MS;
+      throw new SpendUnavailable('Instant review spending ledger unavailable', { cause });
+    }
+  }
+  async function loadSpending(b: Budget) {
+    b.spent = await accessSpendLedger(b, () => deps.spendLedger.spent(b.day));
+    b.loaded = true;
+  }
   /** The corrections writer latched during a run: stop, and hold the streams for a fresh review once it recovers. */
   class WriterHeld extends Error { constructor() { super('writer_held'); } }
   const writerReady = () => !deps.writerReady || deps.writerReady();
@@ -704,17 +731,37 @@ export function createInstantReviewer(deps: InstantReviewerDeps) {
     const b = budget;
     const sized = { ...request, maxTokens: request.maxTokens ?? limits.maxTokens };
     const reservation = reserveClaudeUsd(sized, sized.maxTokens);
-    if (b.capped || b.spent + reservation > limits.dailyUsdCap) { b.capped = true; throw new CapReached('daily cap'); }
-    if (attempt) attempt.started = true;
+    if (b.capped) throw new CapReached('daily cap');
+    if (b.retryAt || pendingSettlement) throw new SpendUnavailable('Instant review spending ledger unavailable');
+    const charge = await accessSpendLedger(b, () => deps.spendLedger.reserve(b.day, reservation, limits.dailyUsdCap));
+    if (!charge) {
+      await loadSpending(b);
+      b.capped = true;
+      // Another worker may settle an outstanding reservation below its estimate.
+      if (reservation <= limits.dailyUsdCap) b.retryAt = now() + SPEND_RECHECK_MS;
+      throw new CapReached('daily cap');
+    }
     b.spent += reservation;
+    if (!writerReady()) {
+      await settleCharge(b, charge, 0);
+      b.spent -= reservation;
+      throw new WriterHeld();
+    }
+    if (attempt) attempt.started = true;
     const response = await deps.claude(sized);
     if (attempt) { const ran = searchesIn(response); attempt.webSearches += ran; attempt.searchesLeft = Math.max(0, attempt.searchesLeft - ran); }
     const actual = usageCostUsd(withObservedSearches(response));
     if (actual === null) {
       lastError = 'Claude usage receipt missing or invalid; reservation kept';
       deps.log?.warn('instant-review: ' + lastError);
-    } else b.spent += actual - reservation;
-    if (exhausted(b)) b.capped = true;
+    } else {
+      await settleCharge(b, charge, actual);
+      b.spent += actual - reservation;
+    }
+    if (exhausted(b)) {
+      b.capped = true;
+      if (actual === null || actual < limits.dailyUsdCap) b.retryAt = now() + SPEND_RECHECK_MS;
+    }
     return response;
   };
   const markDone = (keys: string[]) => { for (const k of keys) done.set(k, now()); };
@@ -1456,7 +1503,7 @@ export function createInstantReviewer(deps: InstantReviewerDeps) {
       read = readLineup(response, avatars, String(ev.stream.channel_id ?? ''));
       deps.log?.info('instant-review: thumbnail check', { streamId, members: read?.members.map(m => m.channel_id) ?? null, unrecognized: read?.unrecognized ?? null });
     } catch (error) {
-      if (error instanceof CapReached || error instanceof WriterHeld) throw error;
+      if (error instanceof CapReached || error instanceof WriterHeld || error instanceof SpendUnavailable) throw error;
       deps.log?.warn('instant-review: thumbnail check failed', { streamId, error: error instanceof Error ? error.message.slice(0, 200) : 'error' });
     }
     const answer = read
@@ -1946,14 +1993,32 @@ export function createInstantReviewer(deps: InstantReviewerDeps) {
       summary.writes = runWrites.writes;
       if (unsettled) { lastRunAt = new Date(now()).toISOString(); return summary; }
     }
-    // Capped: no D1 reads either until the next UTC day.
-    if (budget.capped || exhausted()) { budget.capped = true; summary.capped = true; return summary; }
+    if (budget.retryAt) {
+      if (now() < budget.retryAt) { summary.capped = budget.capped; return summary; }
+      budget.retryAt = 0;
+      budget.loaded = false;
+      budget.capped = false;
+    }
+    if (budget.capped) { summary.capped = true; return summary; }
     pruneDone();
     const t = now();
     // While the corrections writer refuses writes (latched), a review could write nothing: read nothing, review
     // nothing, mark nothing done, and look again on the timer (a local check; no D1 read until it recovers).
     if (!writerReady()) { hold(t); return summary; }
     writerHeld = false;
+    const currentBudget = budget;
+    if (pendingSettlement) {
+      await accessSpendLedger(currentBudget, pendingSettlement);
+      pendingSettlement = undefined;
+    }
+    if (!currentBudget.loaded) {
+      await loadSpending(currentBudget);
+      if (exhausted(currentBudget)) {
+        currentBudget.capped = summary.capped = true;
+        if (currentBudget.spent > 0) currentBudget.retryAt = now() + SPEND_RECHECK_MS;
+        return summary;
+      }
+    }
     const since = new Date(Math.max(deps.startedAtMs - STARTUP_MARGIN_MS, t - MAX_LOOKBACK_MS)).toISOString().slice(0, 19);
     // Waiting and retried streams stay out of the candidate list until they are due, so they never crowd out new streams.
     const excluded = [...done.keys(), ...[...waiting, ...retries].filter(([, w]) => w.next > t).map(([k]) => k)];
@@ -2002,6 +2067,17 @@ export function createInstantReviewer(deps: InstantReviewerDeps) {
         if (error instanceof WriterHeld) {
           if (attempt.started) deps.log?.info('instant-review: held mid-review', { streams: group.map(e => e.stream.id), ...usedBy(attempt) });
           hold(now()); settle(group, refused, t, true); break;
+        }
+        if (error instanceof SpendUnavailable) {
+          lastError = error.message;
+          deps.log?.warn('instant-review: spending unavailable; admission paused');
+          // A fresh batch is still eligible after recovery. A partially dispatched
+          // conversation follows the ordinary unfinished-review policy.
+          if (attempt.started) {
+            settle(group, refused, t, false, false, limited);
+            summary.failed += group.length; counts.failed += group.length;
+          }
+          break;
         }
         if (error instanceof CapReached) {
           summary.capped = true;
@@ -2055,11 +2131,12 @@ export function createInstantReviewer(deps: InstantReviewerDeps) {
       // Classifications land, and the corrections writer recovers, without a wake from ingestion: look again on a
       // timer while streams wait for a classification, are held for the writer, or are due a retry, or while a
       // duplicate rejection waits to be settled.
-      if ((waiting.size || retries.size || writerHeld || restores.size) && !retryTimer && !closed) {
+      if ((waiting.size || retries.size || writerHeld || restores.size || budget.retryAt) && !retryTimer && !closed) {
         // Every minute while streams wait for a classification or the writer, or a rejection waits to be settled;
         // otherwise when the earliest retry is due.
         const due = Math.min(...[...retries.values()].map(w => w.next));
-        const delay = waiting.size || writerHeld || restores.size ? RECHECK_MS : Math.max(RECHECK_MS, due - now());
+        const nextRetry = Math.min(due, budget.retryAt || Infinity);
+        const delay = waiting.size || writerHeld || restores.size ? RECHECK_MS : Math.max(RECHECK_MS, nextRetry - now());
         retryTimer = setTimeout(() => { retryTimer = undefined; if (closed) return; if (running) dirty = true; else void runNow(); }, delay);
         retryTimer.unref?.();
       }
@@ -2077,7 +2154,7 @@ export function createInstantReviewer(deps: InstantReviewerDeps) {
     if (closed) return;
     try {
       rollDay();
-      if (!running && !timer && !budget.capped && writerReady()) {
+      if (!running && !timer && !budget.capped && !budget.retryAt && writerReady()) {
         const t = now();
         const excluded = [...done.keys(), ...[...waiting, ...retries].filter(([, w]) => w.next > t).map(([k]) => k)];
         const pending = await deps.query(SQL.pendingRechecks, [await recheckCutoff(), JSON.stringify(excluded)]);
@@ -2104,7 +2181,7 @@ export function createInstantReviewer(deps: InstantReviewerDeps) {
       rollDay();
       return { enabled: true, running: !!running, scheduled: !!timer, closed, lastRunAt, lastError, writerHeld, writerRetries: retries.size,
         reviewedToday: counts.reviewed, skippedToday: counts.skipped, failedToday: counts.failed, writesToday: counts.writes,
-        spentUsdToday: Math.round(budget.spent * 1e6) / 1e6, capped: budget.capped };
+        spendLoaded: budget.loaded, spentUsdToday: Math.round(budget.spent * 1e6) / 1e6, capped: budget.capped };
     },
     async close(): Promise<void> {
       closed = true;

@@ -154,7 +154,16 @@ test('Node D1 client through authenticated real workerd data endpoint', async t 
         ...['PRAGMA foreign_keys=OFF', 'CREATE TABLE bad(x)', 'BEGIN', 'COMMIT', 'DROP TABLE transport_fixture', 'SELECT 1; DELETE FROM transport_fixture', 'WITH x AS(SELECT 1) DELETE FROM transport_fixture; SELECT 2'].map(sql => ({ ...query, statements: [{ sql, params: [] }] }))];
       for (const payload of invalid) { const r = await raw(payload); assert.equal(r.r.status, 400); assert.equal(r.delta, 0); }
       const payload = JSON.stringify(query).slice(0, -1) + ',"padding":"' + 'a'.repeat(4 * 1024 * 1024) + '"}';
-      const big = await raw(payload); assert.equal(big.r.status, 413); assert.equal(big.delta, 0);
+      // Keep the request chunked. With Content-Length, workerd can refuse
+      // before Undici finishes uploading and the loopback socket can reset
+      // before the client sees the 413. This also exercises the streaming cap.
+      const oversized = await signed(payload);
+      const big = await mf.dispatchFetch(oversized.url, {
+        method: 'POST', headers: Object.fromEntries(oversized.headers), body: oversized.body, duplex: 'half',
+      });
+      assert.equal(big.status, 413);
+      assert.equal((await big.json()).error, 'body');
+      assert.equal(Number(big.headers.get('x-fixture-d1-calls')), dispatched);
       const badBytes = new Request(url, { method: 'POST', headers: (await signed(query)).headers, body: new Uint8Array([0xff]) });
       const r = await dispatch(badBytes); assert.equal(r.status, 400); assert.equal(Number(r.headers.get('x-fixture-d1-calls')), dispatched);
     });

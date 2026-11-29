@@ -4,11 +4,7 @@ import { resolveYouTubeDailyQuotaLimit, youtubeQuotaDay } from '@tsukimi/platfor
 
 export const dynamic = 'force-dynamic';
 
-// Shared with the worker's throttle so this readout can't disagree with the
-// ceiling the poll loop is actually enforcing — see
-// packages/platform/src/youtube/quota-limit.ts. This page previously defaulted
-// to 10000 while the project's approved ceiling is 60000, so on Vercel (where
-// YOUTUBE_DAILY_QUOTA_LIMIT is not set) every bar read ~6x too full.
+// Display the same project-wide allowance used by backend admission.
 const DAILY_QUOTA_LIMIT = resolveYouTubeDailyQuotaLimit(process.env.YOUTUBE_DAILY_QUOTA_LIMIT);
 
 export default async function QuotaPage() {

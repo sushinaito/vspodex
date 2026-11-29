@@ -1,3 +1,4 @@
+import { pg17Bin } from '../test-helpers/postgres17.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,mkdtempSync,rmSync,existsSync} from 'node:fs';
@@ -6,7 +7,7 @@ import {spawnSync} from 'node:child_process';
 import {createServer} from 'node:net';
 import {tmpdir} from 'node:os';
 const req=createRequire(new URL('../../apps/worker/package.json',import.meta.url)),postgres=req('postgres'),id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
-const pg=(process.env.D1_AUTH_TEST_POSTGRES_BIN||['/opt/homebrew/opt/postgresql@17/bin','/usr/lib/postgresql/17/bin'].find(p=>existsSync(p+'/initdb'))||'')+'/',sourceId=id(1),namespace='local-auth';
+const pg=(process.env.D1_AUTH_TEST_POSTGRES_BIN||pg17Bin||'')+'/',sourceId=id(1),namespace='local-auth';
 test('real PostgreSQL 17 two-connection source capture/claim and operator seed snapshot',{skip:!existsSync(pg+'initdb')?'Requires local PostgreSQL17 binaries; set D1_AUTH_TEST_POSTGRES_BIN':false},async t=>{
  assert.match(spawnSync(pg+'postgres',['--version'],{encoding:'utf8'}).stdout,/PostgreSQL\) (1[7-9]|[2-9][0-9])\./,'PostgreSQL17+ required');const dir=mkdtempSync((existsSync('/private/tmp')?'/private/tmp':tmpdir())+'/auth-sync-pg-');let started=false,a,b;
  const run=(name,args)=>{const r=spawnSync(pg+name,args,{encoding:'utf8',env:{PATH:process.env.PATH,TMPDIR:tmpdir(),LC_ALL:'C',LANG:'C'},timeout:30000});assert.equal(r.status,0,(r.stderr||r.stdout)+(existsSync(dir+'/server.log')?readFileSync(dir+'/server.log','utf8'):''))};

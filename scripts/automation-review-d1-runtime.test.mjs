@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {d1RuntimeManifest,freezeD1Runtime,installD1Runtime,d1RuntimeBootstrap,d1RuntimeFiles} from './automation-review-d1-runtime.mjs';
+import {RUNTIME_PIN} from './automation-chatgpt-review.mjs';
 import {runtimeManifest,installRuntime,participantNames} from './automation-review-runtime.mjs';
 import {cursorClientFixture,CLIENT_TOKEN} from './test-helpers/cursor-client-fixture.mjs';
 import {SCHEDULED_READ_TABLES} from '../packages/db/src/d1/scheduled-read-tables.ts';
@@ -23,7 +24,7 @@ test('frozen v2 includes complete clients and evidence and coexists with the act
  const legacy='d4e84053c8351577683329a4ad0fa886b31bf00e4567ef9aafc442f8ab7758e8',target=join(root,'coexisting');
  const old=installRuntime(join(source,'releases',legacy),target,legacy),next=installD1Runtime(release,target,pin);
  assert.equal(runtimeManifest(old.directory),readFileSync(join(source,'releases',legacy,'runtime-manifest.json'),'utf8'));assert.equal(d1RuntimeManifest(next.directory),d1RuntimeManifest());
- assert.ok(JSON.parse(readFileSync(join(repo,'.cursor/environment.json'))).install.includes(legacy));
+ assert.equal(RUNTIME_PIN,legacy,'the shipped review driver still installs the compatible legacy runtime');
  for(const name of d1RuntimeFiles){
   assert.ok(!/\.(sql|py)$/.test(name));assert.ok(!name.includes('find-collaborators'));
   if(name.startsWith('client/'))assert.equal(readFileSync(join(next.directory,name),'utf8'),readFileSync(join(repo,'scripts',name.slice(7)),'utf8'));

@@ -53,7 +53,12 @@ ON CONFLICT(day) DO UPDATE SET opens_at=EXCLUDED.opens_at,closes_at=EXCLUDED.clo
 CREATE TABLE IF NOT EXISTS public.external_live_cup_account (
   external_streamer_id uuid PRIMARY KEY REFERENCES public.external_streamer(id)
 );
-INSERT INTO public.external_live_cup_account(external_streamer_id) VALUES
+-- A fresh database has no imported accounts. Enroll only existing identities
+-- from this event's allowlist. The production roster contains all 25.
+INSERT INTO public.external_live_cup_account(external_streamer_id)
+SELECT account.id
+FROM public.external_streamer AS account
+JOIN (VALUES
   ('8924b93d-9651-4f3d-bf2d-52766cdf2ab7'), -- cheeky (TEAM 01)
   ('c69ad016-7a32-4acd-b235-12d81ef72a13'), -- Ras (TEAM 02)
   ('636571df-2e82-4962-b26d-3bab12d1f7e3'), -- 葛葉 (TEAM 02)
@@ -79,6 +84,7 @@ INSERT INTO public.external_live_cup_account(external_streamer_id) VALUES
   ('65df59f2-a1ea-4f3a-aebe-79383d0e1620'), -- Ru (TEAM 19)
   ('44868471-cf01-4169-965d-694464692906'), -- 4rmy (TEAM 20)
   ('249d11db-4b7c-4f86-a479-1d84dce5ec13')  -- ラトナ・プティ (TEAM 20)
+) AS roster(id) ON roster.id::uuid = account.id
 ON CONFLICT(external_streamer_id) DO NOTHING;
 
 ALTER TABLE public.external_live_cup_schedule ENABLE ROW LEVEL SECURITY;

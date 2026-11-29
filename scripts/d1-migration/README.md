@@ -1,7 +1,7 @@
 # Full database transfer foundation
 
-Offline implementation in progress. This is not a runtime database cutover.
-The catalog fixture is metadata only: the2026-09-27 capture plus the offline
+This document records the offline foundation built before the October 2026 D1 cutover. For the current architecture, see the [project README](../../README.md).
+The catalog fixture contains metadata from the 2026-09-27 capture plus the offline
 0101–0104 staging deltas documented below. It contains no table rows, passwords
 or function bodies. It covers 77 application tables / 647 columns, one view
 and 59 functions. Supabase-managed Auth/Storage/platform schemas stay excluded.
@@ -42,9 +42,11 @@ Quota impact:
   verifies replay, rollback and recovery without provider requests. Any full
   export/import needs its own finite source/D1/storage ledger before dispatch.
 
-Local commands (Node 22 or newer; no provider access). These suites are not
-part of CI: about 45 minutes of local workerd D1 do not fit its 10-minute job
-(owner decision, 2026-10-02). Run them before every review, staging sync and
+Local commands use Node 22 or newer. The PostgreSQL source-copy tests start
+disposable PostgreSQL 17 instances. Set `TSUBAKI_PG_BIN` to the PostgreSQL 17
+`bin` directory for a nonstandard installation. Point `TMPDIR` outside a Git
+worktree for the private copy and rollback artifacts. These suites are not
+part of the default CI job because the full local workerd suite can take about 45 minutes. Run them before every review, staging sync and
 cutover step; `pnpm test:d1` runs them one file at a time with the hosted
 limits guard.
 
@@ -1430,6 +1432,10 @@ selection, one request per quarantine at a time and always with the same ID;
 the release leaves `app_chat_quarantine_release`, which refuses a late attempt
 of a released ID. Final writes have independent finite deadlines so parent
 cancellation can still drain them.
+
+After releasing a quarantine, replay the selected archive with
+`tsukimi-worker backfill-chat --stream-id=<uuid>`. The explicit stream ID also selects
+archives older than the automatic backfill window.
 
 Each native event command is limited to 1000 events and one MiB of serialized
 bound values. Unsafe integers and invalid UTF-8/Unicode inputs fail before SQL.

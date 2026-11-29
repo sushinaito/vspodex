@@ -5,7 +5,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import fixtureBrowser from './fixtures/cursor-cdp-browser.cjs';
 const helper=new URL('../docs/automations/grok-second-pass/evidence/capture-frame.mjs',import.meta.url).pathname;
 // spawnSync with an async child: same stdin, env and SIGTERM-on-timeout, but it
 // leaves the event loop free so cases can wait on the helper concurrently.
@@ -27,12 +28,14 @@ function runHelper({input,env,timeout},args=[helper]){
 }
 async function run(mode,check,{artifactFailure=false,seekSeconds}={}) {
  const dir=mkdtempSync(join(tmpdir(),'cursor-cdp-test-'));
+ const socketPath = join(dir, 'browser.sock');
+ const fixtureSession = await fixtureBrowser.openBrowser(mode, socketPath);
  try {
   const browser=join(dir,'google-chrome-stable');
-  writeFileSync(browser,'#!'+process.execPath+'\n'+readFileSync(new URL('./fixtures/cursor-cdp-browser.cjs',import.meta.url),'utf8'),{mode:0o700});
-  const report=join(dir,'calls.json');
+  const fixture = fileURLToPath(new URL('./fixtures/cursor-cdp-browser.cjs', import.meta.url));
+  writeFileSync(browser, `#!${process.execPath}\nrequire(${JSON.stringify(fixture)}).connectBrowser();\n`, { mode: 0o700 });
   const input=JSON.stringify({run_id:randomUUID(),video_id:'Ie3hjUX_0w4',seek_seconds:seekSeconds});
-  const env={...process.env,PATH:dir,CURSOR_CDP_FIXTURE:mode,CURSOR_CDP_REPORT:report};
+  const env={...process.env,PATH:dir,CURSOR_CDP_SOCKET:socketPath};
   if(artifactFailure){
    const hook=join(dir,'write-failure.mjs');
    writeFileSync(hook,"import fs from 'node:fs';import {syncBuiltinESMExports} from 'node:module';const write=fs.writeFileSync;fs.writeFileSync=(file,...args)=>{if(String(file).endsWith('/frame.jpg'))throw Error('synthetic disk failure');return write(file,...args)};syncBuiltinESMExports();");
@@ -41,13 +44,14 @@ async function run(mode,check,{artifactFailure=false,seekSeconds}={}) {
   const options={input,timeout:25000,env};
   const processResult=await runHelper(options);
   assert.equal(processResult.status,0,processResult.stderr);
-  const result=JSON.parse(processResult.stdout),calls=JSON.parse(readFileSync(report));
+  const result=JSON.parse(processResult.stdout),calls=fixtureSession.report;
+  assert.ok(calls.pid, 'browser child connected to its fixture');
   check(result,calls.methods,calls.actions);
   assert.throws(()=>process.kill(-calls.pid,0),'isolated browser process group must be gone');
   const second=await runHelper(options);
   assert.equal(second.status,1);assert.equal(JSON.parse(second.stdout).complete,false);
   for(const frame of result.frames){assert(existsSync(frame.file));rmSync(join(frame.file,'..'),{recursive:true,force:true});}
- }finally{rmSync(dir,{recursive:true,force:true});}
+ }finally{await fixtureSession.close();rmSync(dir,{recursive:true,force:true});}
 }
 // The helper waits on wall-clock playback windows (up to its 15s observation
 // limit), so serially these idle processes took most of the scripts suite.
