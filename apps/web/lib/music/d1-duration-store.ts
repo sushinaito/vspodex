@@ -20,6 +20,12 @@ const READ = `SELECT id,platform_video_id AS platformVideoId,duration_seconds AS
   FROM public__performance INDEXED BY public__performance_released_idx
   WHERE platform='youtube' AND review_status='approved' AND is_active=true
   ORDER BY released_at ASC NULLS FIRST,rowid ASC LIMIT ?1`;
+// Seek from the previous page's immutable UUID. An empty lower bound includes
+// every UUID on the first page, including the all-zero value.
+const READ_PAGE = `SELECT id,platform_video_id AS platformVideoId,duration_seconds AS durationSeconds
+  FROM public__performance
+  WHERE id > ?2 AND platform='youtube' AND review_status='approved' AND is_active=true
+  ORDER BY id ASC LIMIT ?1`;
 // One JSON parameter per statement keeps each statement within D1's bound
 // parameter and SQL size limits; every row is a primary-key lookup.
 const WRITE = `UPDATE public__performance SET duration_seconds=v.seconds,updated_at=?2
@@ -37,10 +43,11 @@ function counted(meta: { rows_read?: unknown; rows_written?: unknown } | undefin
  */
 export function createD1MusicDurationStore(binding: NativeWebBinding) {
   return {
-    async candidates(limit: number): Promise<MusicDurationCandidate[]> {
+    async candidates(limit: number, cursor?: string | null): Promise<MusicDurationCandidate[]> {
       if (!Number.isInteger(limit) || limit < 1 || limit > MAX_ROWS) throw Error('Invalid duration refresh limit');
+      if (cursor != null && !uuid.test(cursor)) throw Error('Invalid duration refresh cursor');
       const receipts = await withD1YouTubeCommit(5000, () => binding.batch<MusicDurationCandidate>([
-        binding.prepare(READ).bind(limit),
+        cursor === undefined ? binding.prepare(READ).bind(limit) : binding.prepare(READ_PAGE).bind(limit, cursor ?? ''),
       ]), currentQueryAbortSignal());
       const receipt = Array.isArray(receipts) && receipts.length === 1 ? receipts[0] : undefined;
       if (receipt?.success !== true || !Array.isArray(receipt.results) || receipt.results.length > limit

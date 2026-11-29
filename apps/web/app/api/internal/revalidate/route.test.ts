@@ -47,6 +47,23 @@ describe('internal cache invalidation boundary', () => {
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 
+  it('bounds both declared and streamed bodies before invalidating tags', async () => {
+    const body = JSON.stringify({ tags: ['streams'], padding: 'x'.repeat(5000) });
+    expect((await post(body)).status).toBe(413);
+    const declared = new NextRequest('https://example.test/api/internal/revalidate', {
+      method: 'POST', body: '{}', headers: { 'x-tsubaki-signature': sign('{}'), 'content-length': '5000' },
+    });
+    expect((await POST(declared)).status).toBe(413);
+    expect(declared.bodyUsed).toBe(false);
+    expect(revalidateTag).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing signature before consuming the request stream', async () => {
+    const request = new NextRequest('https://example.test/api/internal/revalidate', { method: 'POST', body: '{}' });
+    expect((await POST(request)).status).toBe(400);
+    expect(request.bodyUsed).toBe(false);
+  });
+
   it('authenticates the raw body, so changing tags invalidates its signature', async () => {
     const response = await post('{"tags":["clips"]}', sign('{"tags":["streams"]}'));
     expect(response.status).toBe(403);

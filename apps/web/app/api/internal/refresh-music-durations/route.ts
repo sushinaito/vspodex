@@ -12,15 +12,16 @@
  * Auth: HMAC-SHA256 over the raw body using INTERNAL_API_SECRET, matching
  * /api/internal/revalidate.
  *
- * Body: optional `{ "limit": 300 }` to cap the catalog scan. Defaults to
- * 1000 — the action itself batches in 50s, so this just bounds total work
- * per invocation. Pass repeatedly with cursor-style pagination if the
- * catalog grows beyond that.
+ * A one-shot request accepts an optional limit (default 1000, maximum 5000).
+ * For a complete scan, send { "limit": 300, "cursor": null }, then supply
+ * each returned nextCursor until it is null. A full last page may be followed
+ * by one empty page. Paginated reads use the immutable performance UUID.
  */
 import { NextResponse, type NextRequest } from 'next/server';
-import { createHmac, timingSafeEqual } from 'node:crypto';
-import { getDb, performance, eq, and } from '@tsukimi/db';
+import { readSignedInternalBody } from '@/lib/security/internal-webhook';
+import { getDb, performance, eq, and, asc, gt } from '@tsukimi/db';
 import { youtubeAdapter } from '@tsukimi/platform';
+import { isUuid } from '@/lib/utils';
 import { ensureYouTubeQuotaTracking } from '@/lib/youtube/quota';
 import { getNativeWebStore } from '@/lib/db/native-web-context';
 import { createD1MusicDurationStore, type MusicDurationCorrection } from '@/lib/music/d1-duration-store';
@@ -32,37 +33,27 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
-  const secret = process.env.INTERNAL_API_SECRET;
-  if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
-      console.error('refresh-music-durations: INTERNAL_API_SECRET not configured');
-      return new NextResponse('Server misconfigured', { status: 500 });
-    }
-    return new NextResponse('Signature required', { status: 401 });
-  }
+  const body = await readSignedInternalBody(request);
+  if (body instanceof Response) return body;
 
-  const body = await request.text();
-  const sigHeader = request.headers.get('x-tsubaki-signature') ?? '';
-  const m = /^sha256=([a-f0-9]+)$/i.exec(sigHeader);
-  if (!m) return new NextResponse('Missing signature', { status: 400 });
-  const expected = createHmac('sha256', secret).update(body).digest('hex');
-  const got = m[1]!;
-  if (
-    expected.length !== got.length
-    || !timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(got, 'hex'))
-  ) {
-    return new NextResponse('Bad signature', { status: 403 });
-  }
-
-  let parsed: { limit?: unknown };
+  let parsed: { limit?: unknown; cursor?: unknown };
   try {
     parsed = body ? JSON.parse(body) : {};
   } catch {
     return new NextResponse('Invalid JSON', { status: 400 });
   }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return new NextResponse('Expected a JSON object', { status: 400 });
+  }
+  const rawCursor = parsed.cursor;
+  if (rawCursor != null && (typeof rawCursor !== 'string' || !isUuid(rawCursor))) {
+    return new NextResponse('Invalid cursor', { status: 400 });
+  }
+  const cursor = typeof rawCursor === 'string' ? rawCursor.toLowerCase() : rawCursor;
+  const paginated = cursor !== undefined;
   const limit = Math.min(
     typeof parsed.limit === 'number' && Number.isFinite(parsed.limit) && parsed.limit > 0
-      ? Math.floor(parsed.limit)
+      ? Math.max(1, Math.floor(parsed.limit))
       : 1000,
     5000,
   );
@@ -76,7 +67,7 @@ export async function POST(request: NextRequest) {
   // deployed default remains PostgreSQL, which a native request never touches.
   const native = getNativeWebStore(createD1MusicDurationStore);
   const db = native ? null : getDb();
-  const rows = native ? await native.candidates(limit) : await db!
+  const rows = native ? await native.candidates(limit, cursor) : await db!
     .select({
       id: performance.id,
       platformVideoId: performance.platformVideoId,
@@ -88,12 +79,16 @@ export async function POST(request: NextRequest) {
         eq(performance.platform, 'youtube'),
         eq(performance.reviewStatus, 'approved'),
         eq(performance.isActive, true),
+        cursor ? gt(performance.id, cursor) : undefined,
       ),
     )
+    .orderBy(...(paginated ? [asc(performance.id)] : []))
     .limit(limit);
 
+  const page = paginated ? { nextCursor: rows.length === limit ? rows[rows.length - 1]!.id : null } : {};
+
   if (rows.length === 0) {
-    return NextResponse.json({ ok: true, scanned: 0, updated: 0, missing: 0 });
+    return NextResponse.json({ ok: true, scanned: 0, updated: 0, missing: 0, ...page });
   }
 
   const videoIdToRows = new Map<string, typeof rows>();
@@ -137,5 +132,5 @@ export async function POST(request: NextRequest) {
   // in one atomic batch. An unknown outcome throws and is never retried here.
   if (native && corrections.length > 0) await native.apply(corrections, new Date());
 
-  return NextResponse.json({ ok: true, scanned: rows.length, updated, missing });
+  return NextResponse.json({ ok: true, scanned: rows.length, updated, missing, ...page });
 }
