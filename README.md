@@ -80,10 +80,10 @@ findings as structured output. See
 policies for the legacy reviewer are in [`docs/automations/`](docs/automations/).
 That mode checks their SHA-256 manifest before loading them. The instant
 reviewer ships its system prompt in the worker build and reserves its estimated
-cost in D1 before each paid request. Existing D1 installations need the
-[additive spend table](scripts/d1-migration/review-recheck-schema.mjs) before
-enabling the updated reviewer. Switch at a fresh UTC day so earlier spending
-from the old in-memory tracker is accounted for.
+cost in D1 before each paid request. For an existing D1 installation, generate
+the additive schema with `node scripts/d1-migration/review-recheck-schema.mjs file review-spend.sql`
+and apply the SQL to the reviewer's database. Enable the updated reviewer at the
+start of a UTC day. The old reviewer kept that day's spending in memory.
 
 **Quota as a design constraint.** The service manages its API and database usage with:
 - a persisted ledger for the daily YouTube Data API quota;
@@ -135,6 +135,7 @@ channel table and writes local environment files. Stop the demo with Ctrl+C and
 | `pnpm typecheck` | TypeScript across the workspace |
 | `pnpm lint` | ESLint |
 | `pnpm test` | Workspace Vitest suites plus script tests |
+| `pnpm test:d1` | D1 migration and parity tests using local Cloudflare Workers and database fixtures |
 | `pnpm test:postgres` | PostgreSQL writer integration tests (needs Docker) |
 | `pnpm build:ci` | Production builds of web and worker, including the Cloudflare bundle, with placeholder env |
 | `pnpm worker:dev <command>` | Run a worker subcommand in watch mode (needs `apps/worker/.env`) |
