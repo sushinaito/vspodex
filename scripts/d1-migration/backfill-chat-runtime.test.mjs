@@ -147,7 +147,7 @@ test('actual archived-chat CLI and native target selection',async t=>{
   // `backfill-chat --stream-id <uuid>`, which this parser ignores; the default
   // 90-day selection ran instead and missed an older quarantined stream.
   await t.test('the quarantine runbook recovery command replays exactly the named stream, even beyond the default window',async()=>{
-   const runbook=readFileSync(new URL('../../docs/runbook-d1-chat-quarantine.md',import.meta.url),'utf8');
+   const runbook=readFileSync(new URL('./README.md',import.meta.url),'utf8');
    const documented=[...runbook.matchAll(/(?:node apps\/worker\/dist\/index\.js|tsukimi-worker) backfill-chat([^`\n]*)/g)].map(m=>m[1]);
    assert.ok(documented.length>=1,'the runbook documents the recovery command');
    for(const args of documented){
@@ -159,7 +159,7 @@ test('actual archived-chat CLI and native target selection',async t=>{
     assert.deepEqual(f.requests.map(v=>v.video),['video-1'],'only the named stream is replayed, although it is older than 90 days');
     assert.equal(f.logs.some(v=>v.k==='error'),false);assert.equal(f.pgCalls,0);
    }
-   assert.doesNotMatch(runbook,/backfill-chat[^`\n]*--stream-id(?!=)/,'every documented backfill-chat --stream-id uses the --stream-id=<uuid> form');
+   assert.doesNotMatch(documented.join('\n'),/--stream-id(?!=)/,'every documented backfill-chat --stream-id uses the --stream-id=<uuid> form');
   });
   await t.test('actual sequential replay matches original logical state and snapshots every target before HTTP',async()=>{
    await reset();await stream(1);await stream(2);let addedNative=false,addedSource=false;

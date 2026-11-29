@@ -12,8 +12,9 @@ test('CI builds replace inherited hosted credentials and propagate child failure
     if (old[key] === undefined) delete process.env[key]; else process.env[key] = old[key];
   } });
   for (const status of [0, 23]) {
+    const steps = [];
     assert.equal(runBuild((command, args, options) => {
-      assert.equal(args.at(-1), 'build');
+      steps.push(args.slice(process.env.npm_execpath ? 1 : 0));
       assert.ok(command);
       const result = spawnSync(process.execPath, ['-e', `
         process.stdout.write(JSON.stringify(Object.fromEntries(${JSON.stringify(keys)}.map(key => [key, process.env[key]]))));
@@ -26,10 +27,12 @@ test('CI builds replace inherited hosted credentials and propagate child failure
       });
       return result;
     }), status);
+    assert.deepEqual(steps, status === 0 ? [['build'], ['--filter', 'web', 'cf:build']] : [['build']]);
   }
 });
 
 test('missing executable or terminated build cannot produce a green gate', () => {
+  assert.equal(runBuild((_, args) => ({ status: args.at(-1) === 'cf:build' ? 42 : 0 })), 42);
   assert.throws(() => runBuild(() => ({ error: new Error('missing executable') })), /missing executable/);
   assert.equal(runBuild(() => ({ status: null, signal: 'SIGTERM' })), 1);
 });

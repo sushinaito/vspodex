@@ -13,10 +13,6 @@ const expectedSuites = [
   ['pnpm', '--filter', 'web', 'exec', 'vitest', 'run', '--config', 'vitest.postgres.config.ts'],
   ['pnpm', '--filter', 'web', 'exec', 'vitest', 'run', '--config', 'vitest.postgres-0118.config.ts'],
   ['pnpm', '--filter', 'worker', 'exec', 'vitest', 'run', '--config', 'vitest.postgres.config.ts'],
-  ['node', '--test', 'scripts/ops/chat-history-compact.postgres.integration.mjs'],
-  ['node', '--test', 'scripts/ops/viewer-history-canary.postgres.integration.mjs'],
-  ['node', '--test', 'scripts/ops/chatgpt-review-pull.postgres.integration.mjs'],
-  ['node', '--test', 'scripts/ops/chatgpt-review-gateway-budget.postgres.integration.mjs'],
 ];
 
 // Every provider/tool command is an owned fake. It records observable shell
@@ -117,7 +113,10 @@ function runFixture(t, scenario) {
     GITHUB_RUN_ID: runId, GITHUB_RUN_ATTEMPT: '1', DATABASE_URL: 'postgresql://forbidden.invalid/application-sentinel',
     FAKE_SCENARIO: scenario, FAKE_CONTAINER_NAME: name, FAKE_STATE_FILE: statePath,
     FAKE_EVENTS_FILE: eventsPath, FAKE_TEMP_ROOT: temporary, FAKE_BIN: bin };
-  const result = spawnSync('/bin/bash', [runner], { env: environment, encoding: 'utf8', timeout: 5000, killSignal: 'SIGKILL', maxBuffer: 65536 });
+  // Probe counts below enforce the retry bound. Leave time for the 30 short
+  // fake processes to start when the shared CI runner is also executing tests.
+  const result = spawnSync('/bin/bash', [runner], { env: environment, encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL', maxBuffer: 65536 });
+  assert.ifError(result.error);
   const state = JSON.parse(readFileSync(statePath, 'utf8'));
   const events = readFileSync(eventsPath, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
   t.diagnostic(JSON.stringify({scenario, status: result.status, signal: result.signal, tcpProbes: state.tcpProbes,

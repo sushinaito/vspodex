@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 const helper=new URL('../docs/automations/grok-second-pass/evidence/capture-frame.mjs',import.meta.url).pathname;
 // spawnSync with an async child: same stdin, env and SIGTERM-on-timeout, but it
 // leaves the event loop free so cases can wait on the helper concurrently.
@@ -29,7 +29,8 @@ async function run(mode,check,{artifactFailure=false,seekSeconds}={}) {
  const dir=mkdtempSync(join(tmpdir(),'cursor-cdp-test-'));
  try {
   const browser=join(dir,'google-chrome-stable');
-  writeFileSync(browser,'#!'+process.execPath+'\n'+readFileSync(new URL('./fixtures/cursor-cdp-browser.cjs',import.meta.url),'utf8'),{mode:0o700});
+  const fixture = fileURLToPath(new URL('./fixtures/cursor-cdp-browser.cjs', import.meta.url));
+  writeFileSync(browser, `#!${process.execPath}\nrequire(${JSON.stringify(fixture)});\n`, { mode: 0o700 });
   const report=join(dir,'calls.json');
   const input=JSON.stringify({run_id:randomUUID(),video_id:'Ie3hjUX_0w4',seek_seconds:seekSeconds});
   const env={...process.env,PATH:dir,CURSOR_CDP_FIXTURE:mode,CURSOR_CDP_REPORT:report};

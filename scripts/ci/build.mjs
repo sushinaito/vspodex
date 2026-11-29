@@ -13,12 +13,15 @@ export function runBuild(run = spawnSync) {
   // pnpm run supplies its JS entry point. Direct invocation uses the installed
   // shim; that fixed command needs cmd.exe on Windows (no user interpolation).
   const pnpmEntry = process.env.npm_execpath;
-  const result = run(pnpmEntry ? process.execPath : 'pnpm', pnpmEntry ? [pnpmEntry, 'build'] : ['build'], {
-    cwd: fileURLToPath(new URL('../../', import.meta.url)), env, stdio: 'inherit',
-    shell: !pnpmEntry && process.platform === 'win32',
-  });
-  if (result.error) throw result.error;
-  return result.status ?? 1;
+  for (const args of [['build'], ['--filter', 'web', 'cf:build']]) {
+    const result = run(pnpmEntry ? process.execPath : 'pnpm', pnpmEntry ? [pnpmEntry, ...args] : args, {
+      cwd: fileURLToPath(new URL('../../', import.meta.url)), env, stdio: 'inherit',
+      shell: !pnpmEntry && process.platform === 'win32',
+    });
+    if (result.error) throw result.error;
+    if (result.status !== 0) return result.status ?? 1;
+  }
+  return 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

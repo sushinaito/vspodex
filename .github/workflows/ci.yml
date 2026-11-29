@@ -18,11 +18,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # Allow the 5m PostgreSQL step to finish after the earlier checks, including
-    # cleanup overhead. Nov 6–16 those checks took 9.3–14.6 min before that step
-    # (`pnpm test` 6.8–11.1 min), and 8+ runs hit the old 16-minute limit inside
-    # it: 14.6 + 5 + 0.6 cleanup ≈ 20 min, plus ~4 min for test growth.
-    timeout-minutes: 24
+    # Include OpenNext packaging and the disposable PostgreSQL integration checks.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -74,7 +71,7 @@ jobs:
         if: steps.checks.outputs.validate == 'true'
         run: pnpm test
       # Same placeholders as ci:local, with no hosted DB or Sentry uploads.
-      - name: Build (web and worker)
+      - name: Build (web, worker and Cloudflare bundle)
         if: steps.checks.outputs.validate == 'true'
         run: pnpm build:ci
       # Real concurrent writers need two PostgreSQL connections; PGlite alone
