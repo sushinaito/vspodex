@@ -581,21 +581,26 @@ test('a table holding more of today\'s rows than admitted is refused before anyt
 test('every admitted row carrying an oversized error text still fits the one D1 read, and carry plans it', {skip}, async t => {
   // A Pacific day of its own (2026-10-06), so the rows above stay out of it. U+0001 is the widest
   // character in the JSON response (6 bytes), and 2,000 of them per row overflow 4 MiB uncut.
-  const at = new Date('2026-10-06T20:00:00.000Z'), wide = '\u0001'.repeat(2000), bulk = n => id(10_000 + n);
-  const statements = [];
-  for (let i = 0; i < 500; i++) {
-    statements.push(local.db.prepare('INSERT INTO public__stream(id,channel_id,platform,platform_video_id,title,status) VALUES(?,?,?,?,?,?)')
-      .bind(bulk(i), CH, 'youtube', 'bulkvid' + String(i).padStart(4, '0'), 'Bulk ' + i, 'live'));
-    for (const [k, kind] of ['live', 'scheduled'].entries()) {
-      statements.push(local.db.prepare('INSERT INTO public__notification_outbox(id,stream_id,kind,created_at,settled_at,outcome,attempts,last_error) VALUES(?,?,?,?,?,?,?,?)')
-        .bind(bulk(1000 + 2 * i + k), bulk(i), kind, '2026-10-06T08:00:00.000000Z', null, null, 3, wide));
-    }
-  }
-  for (let i = 0; i < 64; i++) {
-    statements.push(local.db.prepare('INSERT INTO public__worker_job_run(job_name,slot_at,last_started_at,last_finished_at,last_status,last_error,updated_at) VALUES(?,?,?,?,?,?,?)')
-      .bind('bulk-job-' + String(i).padStart(2, '0'), '2026-10-06T10:00:00.000000Z', '2026-10-06T10:00:05.000000Z', '2026-10-06T10:01:00.000000Z', 'failed', wide, '2026-10-06T10:01:00.000000Z'));
-  }
-  for (let i = 0; i < statements.length; i += 100) await local.db.batch(statements.slice(i, i + 100));
+  const at = new Date('2026-10-06T20:00:00.000Z'), wide = '\u0001'.repeat(2000);
+  // Generate the rows inside SQLite instead of constructing 1,564 Miniflare
+  // statement proxies and retaining a separate copy of the error in each.
+  const numbers = 'WITH RECURSIVE numbers(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM numbers WHERE i+1<?)';
+  await local.db.batch([
+    local.db.prepare(`${numbers}
+      INSERT INTO public__stream(id,channel_id,platform,platform_video_id,title,status)
+      SELECT printf('00000000-0000-4000-8000-%012d',10000+i),?,'youtube',printf('bulkvid%04d',i),'Bulk '||i,'live'
+      FROM numbers`).bind(500, CH),
+    local.db.prepare(`${numbers}, kinds(k,kind) AS (VALUES(0,'live'),(1,'scheduled'))
+      INSERT INTO public__notification_outbox(id,stream_id,kind,created_at,settled_at,outcome,attempts,last_error)
+      SELECT printf('00000000-0000-4000-8000-%012d',11000+2*i+k),printf('00000000-0000-4000-8000-%012d',10000+i),
+             kind,'2026-10-06T08:00:00.000000Z',NULL,NULL,3,?
+      FROM numbers CROSS JOIN kinds`).bind(500, wide),
+    local.db.prepare(`${numbers}
+      INSERT INTO public__worker_job_run(job_name,slot_at,last_started_at,last_finished_at,last_status,last_error,updated_at)
+      SELECT printf('bulk-job-%02d',i),'2026-10-06T10:00:00.000000Z','2026-10-06T10:00:05.000000Z',
+             '2026-10-06T10:01:00.000000Z','failed',?,'2026-10-06T10:01:00.000000Z'
+      FROM numbers`).bind(64, wide),
+  ]);
   t.after(() => local.db.batch([
     local.db.prepare("DELETE FROM public__notification_outbox WHERE created_at >= '2026-10-06'"),
     local.db.prepare("DELETE FROM public__stream WHERE platform_video_id LIKE 'bulkvid%'"),
