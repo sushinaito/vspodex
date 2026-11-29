@@ -51,11 +51,6 @@ test('actual chat ingestion and roster: native workerd D1 with original PostgreS
   writeFileSync(dir+'/runtime.mjs',code.outputFiles[0].text);const r=await import(pathToFileURL(dir+'/runtime.mjs'));
   r.Masterchat.prototype.post=async function(url,body){f.requests.push({url,video:this.videoId,channel:this.channelId});return f.post(this,url,body);};
   r.Masterchat.prototype.get=async()=>{throw Error('Unexpected watch metadata HTTP');};
-  const {Miniflare,convertV4MiniflareOptions}=tools('miniflare');
-  mf=new Miniflare({...convertV4MiniflareOptions({cf:false,workers:[{name:'chat-storage',modules:true,script:'export default{fetch(){return new Response("offline")}}',compatibilityDate:'2026-09-01',d1Databases:{DB:'chat-storage-local'}}]}),telemetry:{enabled:false}});
-  const d1=await mf.getD1Database('DB');
-  await d1.prepare('CREATE TABLE fixture_clock(ms INTEGER)').run();await d1.prepare('INSERT INTO fixture_clock VALUES(?)').bind(NOW).run();
-  for(const s of buildSchema(catalog,{allowIncompleteForLocalTests:true}).statements)await d1.prepare(s.sql.replaceAll(INGEST_CLOCK_SQL,"'"+stamp(NOW)+"'")).run();
   pg=new PGlite();for(const e of catalog.enums)await pg.exec('CREATE TYPE '+quote(e.name)+' AS ENUM('+e.labels.map(v=>"'"+v+"'").join(',')+')');
   const names=['channel','channel_platform_link','stream','chat_event','chat_ingest_state'];
   for(const name of names){
@@ -66,6 +61,11 @@ test('actual chat ingestion and roster: native workerd D1 with original PostgreS
   }
   for(const name of names)for(const c of catalog.tables.find(t=>t.schema==='public'&&t.name===name).constraints.filter(c=>c.kind==='f'&&names.includes(c.refTable)))await pg.exec('ALTER TABLE '+quote(name)+' ADD '+c.definition);
   const pgDb=r.drizzle(pg),sourceDb=new Proxy(pgDb,{get(target,key){if(key==='execute')return async(...args)=>(await target.execute(...args)).rows;const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;}});f.db=sourceDb;
+  const {Miniflare,convertV4MiniflareOptions}=tools('miniflare');
+  mf=new Miniflare({...convertV4MiniflareOptions({cf:false,workers:[{name:'chat-storage',modules:true,script:'export default{fetch(){return new Response("offline")}}',compatibilityDate:'2026-09-01',d1Databases:{DB:'chat-storage-local'}}]}),telemetry:{enabled:false}});
+  const d1=await mf.getD1Database('DB');
+  await d1.prepare('CREATE TABLE fixture_clock(ms INTEGER)').run();await d1.prepare('INSERT INTO fixture_clock VALUES(?)').bind(NOW).run();
+  for(const s of buildSchema(catalog,{allowIncompleteForLocalTests:true}).statements)await d1.prepare(s.sql.replaceAll(INGEST_CLOCK_SQL,"'"+stamp(NOW)+"'")).run();
   let calls=0,bytes=0,reads=0,writes=0,before=null,after=null,mutate=null,store;
   const raw=new WeakMap(),texts=new WeakMap();
   const record=out=>{bytes+=Buffer.byteLength(JSON.stringify(out));for(const v of Array.isArray(out)?out:[out]){reads+=v.meta.rows_read;writes+=v.meta.rows_written;}};
@@ -323,11 +323,15 @@ test('actual chat ingestion and roster: native workerd D1 with original PostgreS
    await reset();const cache=new r.RosterCache(300000,store);await cache.refresh();
    await d1.prepare('UPDATE public__channel_platform_link SET platform_channel_id=? WHERE channel_id=?').bind('x'.repeat(140000),id(1)).run();bytes=0;await assert.rejects(cache.refresh(),/bound|receipt/i);assert.equal(cache.lookup('UCtalent1'),id(1));assert.ok(bytes<1000);
    await d1.prepare('UPDATE public__channel_platform_link SET platform_channel_id=? WHERE channel_id=?').bind('UCtalent1',id(1)).run();
-   const statements=[];for(let n=2;n<=1001;n++){
-    statements.push(d1.prepare("INSERT INTO public__channel(id,slug,display_name,primary_platform,review_status) VALUES(?,?,?,'youtube','approved')").bind(id(n),'c'+n,'C'+n));
-    statements.push(d1.prepare("INSERT INTO public__channel_platform_link(id,channel_id,platform,platform_channel_id) VALUES(?,?,'youtube',?)").bind(id(20000+n),id(n),'UC'+n));
-   }
-   for(let n=0;n<statements.length;n+=100)await d1.batch(statements.slice(n,n+100));await assert.rejects(cache.refresh(),/bound|receipt/i);assert.equal(cache.size(),1);
+   // Build the 1,000 extra rows inside SQLite. Preparing 2,000 remote proxy
+   // objects delays the next HTTP request beyond workerd's keep-alive period.
+   const numbers='WITH RECURSIVE numbers(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM numbers WHERE n<1001) ';
+   const channelId="printf('00000000-0000-4000-8000-%012d', n)";
+   await d1.batch([
+    d1.prepare(numbers+"INSERT INTO public__channel(id,slug,display_name,primary_platform,review_status) SELECT "+channelId+",'c'||n,'C'||n,'youtube','approved' FROM numbers"),
+    d1.prepare(numbers+"INSERT INTO public__channel_platform_link(id,channel_id,platform,platform_channel_id) SELECT printf('00000000-0000-4000-8000-%012d',20000+n),"+channelId+",'youtube','UC'||n FROM numbers"),
+   ]);
+   await assert.rejects(cache.refresh(),/bound|receipt/i);assert.equal(cache.size(),1);
   });
   // Oct 30 audit: 84 rows were active, 75 of them on ended streams and 4 on hidden
   // ones. The only heal ran on dormant scheduled rooms, so those rows stayed active
