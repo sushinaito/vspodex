@@ -17,6 +17,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRemoteD1, remoteD1Failure } from './remote';
+import { D1_REMOTE_BYTES } from './remote-protocol';
 import { handleRemoteD1Request, type RemoteD1Environment } from './remote-handler';
 
 const url = 'https://staging.vspodex.app/api/internal/d1', namespace = 'local-test', secret = 'a'.repeat(64);
@@ -40,6 +41,27 @@ async function read(binding: Binding, run = (db: ReturnType<typeof createRemoteD
   const error: unknown = await run(client).then(() => { throw new Error('expected a rejection'); }, (err: unknown) => err);
   return { status: response.status, body: await response.json() as Record<string, unknown>, receipt: remoteD1Failure(error), requestId };
 }
+
+it('refuses an oversized declared request before reading any bytes or running D1', async () => {
+  const execute = vi.fn();
+  const request = new Request(url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'content-length': String(D1_REMOTE_BYTES + 1),
+      'x-d1-request-id': crypto.randomUUID(),
+      'x-d1-namespace': namespace,
+      'x-d1-issued-at': String(Date.now()),
+    },
+    body: 'unread',
+  });
+  const read = vi.spyOn(request.body!, 'getReader');
+  const response = await handleRemoteD1Request(request, environment(answering(execute)));
+  expect(response.status).toBe(413);
+  expect(await response.json()).toMatchObject({ error: 'body', ok: false });
+  expect(read).not.toHaveBeenCalled();
+  expect(execute).not.toHaveBeenCalled();
+});
 
 describe('bridge classification of a failed statement', () => {
   it.each([
